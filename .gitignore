@@ -1,0 +1,4 @@
+.platform/caches/
+**/build/
+*.apk
+*.aab
