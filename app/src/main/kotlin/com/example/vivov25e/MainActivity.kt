@@ -60,8 +60,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         setContent {
             MaterialTheme {
                 V25eHome()
@@ -86,7 +84,7 @@ private fun V25eHome() {
     }
 
     val time = now.format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
-    val date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
+    val date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru")))
 
     Box(
         modifier = Modifier
@@ -125,7 +123,7 @@ private fun V25eHome() {
                 letterSpacing = (-3).sp
             )
             Text(
-                text = date.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() },
+                text = date.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("ru")) else it.toString() },
                 color = Muted,
                 fontSize = 14.sp,
                 letterSpacing = 0.2.sp
