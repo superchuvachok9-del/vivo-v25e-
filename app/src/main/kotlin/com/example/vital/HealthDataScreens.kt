@@ -1,5 +1,6 @@
 package com.example.vital
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
  LazyColumn(modifier.fillMaxSize().background(VitalColors.background).padding(horizontal=22.dp),verticalArrangement=Arrangement.spacedBy(17.dp),contentPadding=PaddingValues(top=22.dp,bottom=28.dp)){
   item{PageHeader("VITAL / LIBRARY","Твои данные","Ты выбираешь, что добавлять и хранить.")}
   item{PrimaryAction("＋   Добавить данные"){showAdd=true}}
+  if(chosen.isNotBlank()) item{Text("Выбрано: $chosen · форма добавления будет подключена следующим этапом.",color=VitalColors.textMuted,style=androidx.compose.material3.MaterialTheme.typography.bodySmall)}
   item{SectionHeading("Библиотека")}
   item{EmptyState("Пока здесь пусто","Добавь документ, фотографию или запись вручную. Распознанные медицинские значения будут ждать твоего подтверждения.")}
   item{SectionHeading("Категории")}
@@ -44,7 +46,7 @@ import androidx.compose.ui.unit.dp
   }}
  }
  if(showAdd)AlertDialog(onDismissRequest={showAdd=false},containerColor=VitalColors.surface,title={Text("Что добавим?",color=VitalColors.textPrimary)},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-  listOf("Анализ или документ","Препарат или добавку","Показатель","Запись о самочувствии","Питание","Данные устройства").forEach{item->Text(item,color=VitalColors.textSecondary,modifier=Modifier.fillMaxWidth().padding(vertical=7.dp))}
+  listOf("Анализ или документ","Препарат или добавку","Показатель","Запись о самочувствии","Питание","Данные устройства").forEach{item->Text((if(chosen==item)"✓  " else "")+item,color=if(chosen==item)VitalColors.accent else VitalColors.textSecondary,modifier=Modifier.fillMaxWidth().clickable{chosen=item}.padding(vertical=10.dp))}
  }},confirmButton={TextButton(onClick={showAdd=false}){Text("Понятно",color=VitalColors.accent)}},dismissButton={TextButton(onClick={showAdd=false}){Text("Закрыть",color=VitalColors.textSecondary)}})
 }
 
@@ -54,7 +56,7 @@ import androidx.compose.ui.unit.dp
   item{SurfaceCard{Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Text("ЛИЧНОЕ ПРОСТРАНСТВО",color=VitalColors.mint,style=androidx.compose.material3.MaterialTheme.typography.labelMedium,letterSpacing=1.sp);Text("Профиль пока не заполнен",color=VitalColors.textPrimary,style=androidx.compose.material3.MaterialTheme.typography.titleLarge);Text("Личные сведения необязательны. Добавляй их только тогда, когда они нужны для твоих задач.",color=VitalColors.textSecondary,style=androidx.compose.material3.MaterialTheme.typography.bodyMedium)}}}
   item{SectionHeading("Предпочтения")}
   item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   CategoryRow("Язык приложения","Автоматическое переключение · English по умолчанию")
+   CategoryRow("Язык приложения","Авто по языку устройства · English как запасной вариант")
    CategoryRow("Регион медицины","Россия — приоритет первого релиза")
    CategoryRow("Уведомления","Напоминания и важные события")
   }}
