@@ -9,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable fun HealthScreen(modifier:Modifier,onOpenData:()->Unit){
  LazyColumn(modifier.fillMaxSize().background(VitalColors.background).padding(horizontal=22.dp),verticalArrangement=Arrangement.spacedBy(19.dp),contentPadding=PaddingValues(top=22.dp,bottom=28.dp)){
@@ -31,7 +32,7 @@ import androidx.compose.ui.unit.dp
  var chosen by remember{mutableStateOf("")}
  LazyColumn(modifier.fillMaxSize().background(VitalColors.background).padding(horizontal=22.dp),verticalArrangement=Arrangement.spacedBy(17.dp),contentPadding=PaddingValues(top=22.dp,bottom=28.dp)){
   item{PageHeader("VITAL / LIBRARY","Твои данные","Ты выбираешь, что добавлять и хранить.")}
-  item{PrimaryAction("＋   Добавить данные"){showAdd=true}}
+  item{PrimaryAction(label = "＋   Добавить данные", onClick = { showAdd = true })}
   if(chosen.isNotBlank()) item{Text("Выбрано: $chosen · форма добавления будет подключена следующим этапом.",color=VitalColors.textMuted,style=androidx.compose.material3.MaterialTheme.typography.bodySmall)}
   item{SectionHeading("Библиотека")}
   item{EmptyState("Пока здесь пусто","Добавь документ, фотографию или запись вручную. Распознанные медицинские значения будут ждать твоего подтверждения.")}
