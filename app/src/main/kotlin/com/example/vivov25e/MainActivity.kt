@@ -222,7 +222,7 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Проведи вверх или нажми ⌘, чтобы открыть все приложения",
+                    "Нажми ⌘, чтобы открыть все приложения",
                     color = Secondary.copy(alpha = 0.75f),
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp)
