@@ -3,8 +3,8 @@
     <style name="Theme.Vital" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#0B100E</item>
-        <item name="android:navigationBarColor">#151D19</item>
+        <item name="android:statusBarColor">#0D1210</item>
+        <item name="android:navigationBarColor">#111915</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
