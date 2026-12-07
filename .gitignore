@@ -1,0 +1,14 @@
+# CodeAssist generated state
+.platform/caches/
+.platform/indexes/
+.platform/tmp/
+
+# Build output
+**/build/
+*.apk
+*.aab
+
+# Local IDE files
+.idea/
+*.iml
+.DS_Store
