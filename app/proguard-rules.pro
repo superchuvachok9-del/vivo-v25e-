@@ -1,0 +1,1 @@
+# VITAL ProGuard rules. Add app-specific keep rules here.
