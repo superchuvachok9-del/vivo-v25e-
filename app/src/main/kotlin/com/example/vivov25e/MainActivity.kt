@@ -1,5 +1,6 @@
 package com.example.vivov25e
 
+import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -46,8 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.TextStyle
@@ -96,8 +97,10 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
     var drawerOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var wallpaper by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(Unit) {
+        wallpaper = try { WallpaperManager.getInstance(context).drawable?.let { wallpaperToBitmap(it) } } catch (_: Exception) { null }
         apps = loadLauncherApps(context)
         while (true) {
             now = LocalDateTime.now()
@@ -123,26 +126,18 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
         if (query.isBlank()) apps else apps.filter { it.label.contains(query, ignoreCase = true) }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF172D32), Color(0xFF101A22), Color(0xFF080B12))))
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF183039), Ink, Color(0xFF070A10))))) {
+        if (wallpaper != null) {
+            Image(bitmap = wallpaper!!.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         Box(
-            Modifier
-                .size(280.dp)
-                .align(Alignment.TopEnd)
-                .padding(top = 42.dp, end = 12.dp)
-                .blur(85.dp)
-                .background(Color(0xFF4A9A83).copy(alpha = 0.30f), CircleShape)
-        )
-        Box(
-            Modifier
-                .size(220.dp)
-                .align(Alignment.BottomStart)
-                .padding(start = 4.dp, bottom = 90.dp)
-                .blur(80.dp)
-                .background(Color(0xFF3C617B).copy(alpha = 0.22f), CircleShape)
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x66060B10),
+                    0.42f to Color(0x55060B10),
+                    1f to Color(0xD9080B11)
+                )
+            )
         )
 
         Column(
@@ -152,39 +147,14 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                 .navigationBarsPadding()
                 .padding(horizontal = 22.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 20.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(Color(0x1FFFFFFF), Color(0x08FFFFFF), Color(0x04FFFFFF))))
-                    .border(1.dp, Line, RoundedCornerShape(30.dp))
-                    .padding(start = 22.dp, top = 19.dp, end = 20.dp, bottom = 20.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(date.uppercase(Locale.forLanguageTag("ru")), color = Mint.copy(alpha = 0.88f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    Text("V25e  /  EXPERIENCE", color = Secondary.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp)
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 34.dp, start = 5.dp)) {
+                Text(date, color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp)
+                Text(time, color = White, fontSize = 88.sp, lineHeight = 94.sp, fontWeight = FontWeight.Light, letterSpacing = (-5).sp)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Mint))
+                    Spacer(Modifier.size(8.dp))
+                    Text("vivo V25e", color = Color.White.copy(alpha = 0.64f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(time, color = White, fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Light, letterSpacing = (-4).sp)
-                    Box(
-                        modifier = Modifier.padding(bottom = 12.dp).size(42.dp).clip(CircleShape)
-                            .background(Color(0x18B7E6D2)).border(1.dp, Color(0x44B7E6D2), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(Mint))
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Mint.copy(alpha = 0.5f), Line, Color.Transparent))))
-                Text("ТВОЁ ПРОСТРАНСТВО", color = Secondary.copy(alpha = 0.78f), fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.7.sp, modifier = Modifier.padding(top = 12.dp))
             }
 
             Row(
@@ -207,7 +177,7 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
                     items(homeApps, key = { it.packageName }) { app ->
-                        AppIcon(app = app, onClick = { onLaunch(app.packageName) })
+                        AppIcon(app = app, onClick = { onLaunch(app.packageName) }, showLabel = false)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -307,7 +277,7 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
 }
 
 @Composable
-private fun AppIcon(app: LauncherApp, onClick: () -> Unit) {
+private fun AppIcon(app: LauncherApp, onClick: () -> Unit, showLabel: Boolean = true) {
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -315,16 +285,12 @@ private fun AppIcon(app: LauncherApp, onClick: () -> Unit) {
         Image(
             bitmap = app.icon.asImageBitmap(),
             contentDescription = app.label,
-            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
+            modifier = Modifier.size(if (showLabel) 54.dp else 62.dp).clip(RoundedCornerShape(if (showLabel) 16.dp else 20.dp))
         )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = app.label,
-            color = White.copy(alpha = 0.94f),
-            fontSize = 10.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (showLabel) {
+            Spacer(Modifier.height(7.dp))
+            Text(text = app.label, color = White.copy(alpha = 0.94f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -340,6 +306,19 @@ private fun loadLauncherApps(context: Context): List<LauncherApp> {
         }
         .distinctBy { it.packageName }
         .sortedBy { it.label.lowercase(Locale.getDefault()) }
+}
+
+private fun wallpaperToBitmap(drawable: Drawable): Bitmap {
+    val sourceWidth = drawable.intrinsicWidth.takeIf { it > 0 } ?: 1080
+    val sourceHeight = drawable.intrinsicHeight.takeIf { it > 0 } ?: 2400
+    val scale = minOf(1440f / sourceWidth, 3200f / sourceHeight, 1f)
+    val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+    val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, width, height)
+        drawable.draw(canvas)
+    }
 }
 
 private fun drawableToBitmap(drawable: Drawable): Bitmap {
