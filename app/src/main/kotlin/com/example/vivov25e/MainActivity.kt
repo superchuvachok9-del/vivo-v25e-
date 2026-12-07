@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +64,8 @@ private val Ink = Color(0xFF080B10)
 private val White = Color(0xFFF5F7F8)
 private val Secondary = Color(0xFF9BA7AE)
 private val Mint = Color(0xFFB7E6D2)
-private val Glass = Color(0x20FFFFFF)
+private val Glass = Color(0x12FFFFFF)
+private val Line = Color(0x24FFFFFF)
 
 data class LauncherApp(
     val label: String,
@@ -124,7 +126,7 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF182A31), Ink, Color(0xFF101722))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF172D32), Color(0xFF101A22), Color(0xFF080B12))))
     ) {
         Box(
             Modifier
@@ -150,31 +152,49 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                 .navigationBarsPadding()
                 .padding(horizontal = 22.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(listOf(Color(0x1FFFFFFF), Color(0x08FFFFFF), Color(0x04FFFFFF))))
+                    .border(1.dp, Line, RoundedCornerShape(30.dp))
+                    .padding(start = 22.dp, top = 19.dp, end = 20.dp, bottom = 20.dp)
             ) {
-                Column {
-                    Text(date, color = Secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text(time, color = White, fontSize = 54.sp, lineHeight = 60.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
-                }
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(Color(0xFF080A0D).copy(alpha = 0.88f))
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(Mint))
-                        Text("V25e", color = White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(date.uppercase(Locale.forLanguageTag("ru")), color = Mint.copy(alpha = 0.88f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("V25e  /  EXPERIENCE", color = Secondary.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(time, color = White, fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Light, letterSpacing = (-4).sp)
+                    Box(
+                        modifier = Modifier.padding(bottom = 12.dp).size(42.dp).clip(CircleShape)
+                            .background(Color(0x18B7E6D2)).border(1.dp, Color(0x44B7E6D2), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(Mint))
                     }
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Mint.copy(alpha = 0.5f), Line, Color.Transparent))))
+                Text("ТВОЁ ПРОСТРАНСТВО", color = Secondary.copy(alpha = 0.78f), fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.7.sp, modifier = Modifier.padding(top = 12.dp))
             }
 
-            Spacer(Modifier.height(30.dp))
-            Text("Приложения", color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 27.dp, bottom = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("ПРИЛОЖЕНИЯ", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Spacer(Modifier.weight(1f))
+                Text("ГЛАВНЫЙ ЭКРАН", color = Secondary, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+            }
 
             if (apps.isEmpty()) {
                 Text("Загружаем приложения…", color = Secondary, fontSize = 13.sp)
@@ -194,9 +214,10 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Glass)
-                        .padding(horizontal = 13.dp, vertical = 13.dp),
+                        .clip(RoundedCornerShape(25.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0x2AFFFFFF), Color(0x12FFFFFF))))
+                        .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(25.dp))
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -205,15 +226,16 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                             Image(
                                 bitmap = app.icon.asImageBitmap(),
                                 contentDescription = app.label,
-                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).clickable { onLaunch(app.packageName) }
+                                modifier = Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).clickable { onLaunch(app.packageName) }
                             )
                         }
                     }
                     Box(
                         Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
                             .clickable { drawerOpen = true },
                         contentAlignment = Alignment.Center
                     ) {
@@ -222,10 +244,11 @@ private fun LauncherScreen(context: Context, onLaunch: (String) -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Нажми ⌘, чтобы открыть все приложения",
+                    "ВСЕ ПРИЛОЖЕНИЯ  ·  ОТКРЫТЬ",
                     color = Secondary.copy(alpha = 0.75f),
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp)
+                    fontSize = 9.sp,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp)
                 )
             }
         }
