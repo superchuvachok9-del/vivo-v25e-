@@ -42,6 +42,11 @@ Implemented:
 - Bounded request context to reduce repeated token use.
 - Structured local health records with category, title, value, unit, date, notes/source and user verification flag.
 - Health records can be edited or deleted without creating duplicate entries.
+- Category-aware entry forms for lab results, medication/supplements, measurements, wellbeing, nutrition and free notes.
+- Category filters in the personal health library.
+- Health overview uses actual entered measurements; numeric trends are plotted only when at least two records share the same measurement title and unit. Non-numeric values such as blood pressure fractions are not misrepresented as a single numeric series.
+- Home dashboard counts and latest-record summary are based on the user's actual saved records, not sample statistics.
+- Assistant replies can be explicitly saved by the user into the personal library as unverified notes.
 - Encrypted local health record storage.
 - Separate opt-in before verified health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
