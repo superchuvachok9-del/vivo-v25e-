@@ -8,7 +8,7 @@ import java.time.LocalDate
  * confirms the follow-up question for a clearly parsed health fact.
  */
 object HealthCommandInterpreter {
-    data class Detection(val record: HealthRecord, val explicitSave: Boolean)
+    data class Detection(val record: HealthRecord, val explicitSave: Boolean, val requiresAiExtraction: Boolean = false)
 
     private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести|запомни)\\b")
     private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да сохрани", "да запиши")
@@ -29,7 +29,7 @@ object HealthCommandInterpreter {
         ) {
             val contextual = contextualRecord(text, history) ?: return null
             // Contextual saves always become a reviewable draft first.
-            return Detection(contextual, false)
+            return Detection(contextual, false, requiresAiExtraction = true)
         }
         val record = parseKnownMetric(text) ?: if (explicit) noteRecord(text) else null
         return record?.let { Detection(it, explicit) }
