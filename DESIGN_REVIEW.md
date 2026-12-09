@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Scope: current Android Jetpack Compose prototype in this repository.
-Status: design specification; implementation must follow this document.
+Status: HISTORICAL DRAFT — superseded by the current Mineral & Forest implementation and the 2026-12-09 audit in `AUDIT.md`. Do not treat the dark graphite palette or the old prototype-state assessment below as current product decisions. Re-audit before reusing any recommendation.
 
 ## 1. Executive diagnosis
 
