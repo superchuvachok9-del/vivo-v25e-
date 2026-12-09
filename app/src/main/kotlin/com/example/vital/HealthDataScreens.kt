@@ -2,6 +2,8 @@ package com.example.vital
 
 import android.content.Intent
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -460,6 +462,34 @@ fun ProfileScreen(modifier: Modifier) {
     var showModels by remember { mutableStateOf(false) }
     var showDeleteRecords by remember { mutableStateOf(false) }
     var profileNotice by remember { mutableStateOf("") }
+    var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val payload = pendingExportJson
+            if (payload == null) {
+                profileNotice = "Экспорт отменён: данные для файла не подготовлены."
+            } else {
+                runCatching {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Не удалось открыть файл для записи.")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
+                }.onSuccess { profileNotice = "Резервная копия VITAL сохранена в выбранное место." }
+                    .onFailure { profileNotice = "Не удалось сохранить файл: ${it.message ?: "ошибка записи"}" }
+            }
+        } else profileNotice = "Экспорт отменён."
+        pendingExportJson = null
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: throw IllegalStateException("Не удалось прочитать выбранный файл.")
+                HealthMemoryStore.importJsonResult(context, json).getOrThrow()
+            }.onSuccess { added ->
+                profileNotice = "Импорт завершён. Добавлено записей: $added. Совпадающие ID не перезаписывались."
+            }.onFailure { profileNotice = "Импорт отменён: ${it.message ?: "файл не удалось проверить"}" }
+        }
+    }
 
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
@@ -506,19 +536,17 @@ fun ProfileScreen(modifier: Modifier) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(horizontal = 15.dp, vertical = 5.dp)) {
                 Text("ДАННЫЕ И ПРИВАТНОСТЬ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                ProfileActionRow("Экспортировать записи", "Поделиться копией личной библиотеки в JSON") {
+                ProfileActionRow("Сохранить резервную копию", "Создать JSON-файл со всеми записями") {
                     HealthMemoryStore.exportJsonResult(context)
                         .onSuccess { json ->
-                            runCatching {
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/json"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Экспорт данных VITAL")
-                                    putExtra(Intent.EXTRA_TEXT, json)
-                                }
-                                context.startActivity(Intent.createChooser(share, "Экспорт данных VITAL"))
-                            }.onFailure { profileNotice = "Не удалось открыть меню экспорта: ${it.message ?: "ошибка"}" }
+                            pendingExportJson = json
+                            exportBackupLauncher.launch("vital-backup-${java.time.LocalDate.now()}.json")
                         }
                         .onFailure { profileNotice = "Экспорт отменён: ${it.message ?: "не удалось прочитать архив"}" }
+                }
+                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
+                ProfileActionRow("Восстановить из JSON", "Добавить записи из резервной копии без перезаписи текущих") {
+                    importBackupLauncher.launch(arrayOf("application/json", "text/*"))
                 }
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
