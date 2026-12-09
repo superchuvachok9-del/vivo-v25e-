@@ -75,6 +75,10 @@ and installing a debug build.
       corresponding write tool is not exposed.
 - [ ] Send an unrelated message while an action is pending. Expected: VITAL asks to resolve
       the existing proposal before continuing.
+- [ ] Change the target record after an update/delete proposal but before confirmation.
+      Expected: stale proposal is rejected and the newer record remains unchanged.
+- [ ] Ask "не хочу, чтобы ты удалил эту запись" or "не сохраняй". Expected: corresponding
+      write tool is not exposed.
 - [ ] Simulate a local archive read failure. Expected: no proposal can overwrite or mutate data.
 
 ## Confirmation recovery and idempotency
