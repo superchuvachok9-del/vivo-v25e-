@@ -157,6 +157,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     var recordNotes by remember { mutableStateOf("") }
     var recordVerified by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
+    var recordPendingDelete by remember { mutableStateOf<HealthRecord?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
     val filteredRecords = if (selectedCategoryFilter == "Все") records else records.filter { it.category == selectedCategoryFilter }
     LaunchedEffect(initialCategory) {
@@ -247,8 +248,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                         }.padding(5.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Удалить", color = VitalColors.terracotta, fontSize = 11.sp, modifier = Modifier.clickable {
-                            HealthMemoryStore.delete(context, record.id)
-                            records = HealthMemoryStore.load(context)
+                            recordPendingDelete = record
                         }.padding(5.dp))
                     }
                 }
@@ -348,6 +348,23 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                 }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
             },
             dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
+        )
+    }
+
+    recordPendingDelete?.let { record ->
+        AlertDialog(
+            onDismissRequest = { recordPendingDelete = null },
+            containerColor = VitalColors.surface,
+            title = { Text("Удалить запись?", color = VitalColors.textPrimary) },
+            text = { Text("Запись «${record.title}» будет удалена из локальной библиотеки.", color = VitalColors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    HealthMemoryStore.delete(context, record.id)
+                    records = HealthMemoryStore.load(context)
+                    recordPendingDelete = null
+                }) { Text("Удалить", color = VitalColors.critical) }
+            },
+            dismissButton = { TextButton(onClick = { recordPendingDelete = null }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
     }
 }
