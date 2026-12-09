@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,9 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     val messages = remember { mutableStateListOf<AiChatMessage>().apply { addAll(AiProvider.loadConversation(context)) } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var lastFailedPrompt by remember { mutableStateOf<String?>(null) }
+    var showNewChatConfirm by remember { mutableStateOf(false) }
+    val chatListState = rememberLazyListState()
     var notice by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
@@ -110,7 +114,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         settingsMessage = "Подключение сохранено. Его можно выбрать в списке выше."
     }
 
-    fun sendMessage(raw: String) {
+    fun sendMessage(raw: String, retry: Boolean = false) {
         val text = raw.trim()
         if (text.isEmpty() || busy) return
 
@@ -178,7 +182,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             settingsMessage = "Сначала подключи провайдера и выбери модель."
             return
         }
-        messages.add(AiChatMessage("user", text))
+        if (!retry) messages.add(AiChatMessage("user", text))
         AiProvider.saveConversation(context, messages)
         onQuestionChange("")
         error = ""
@@ -199,8 +203,15 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             brainContext.conversation.summary,
             brainContext.conversation.healthContext
         ) { result ->
-            result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages); usageStats = AiProvider.loadUsage(context) }
-                .onFailure { error = it.message ?: "Не удалось получить ответ." }
+            result.onSuccess {
+                messages.add(AiChatMessage("assistant", it))
+                AiProvider.saveConversation(context, messages)
+                usageStats = AiProvider.loadUsage(context)
+                lastFailedPrompt = null
+            }.onFailure {
+                error = it.message ?: "Не удалось получить ответ."
+                lastFailedPrompt = text
+            }
             busy = false
         }
     }
@@ -227,13 +238,20 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             }
             Spacer(Modifier.width(7.dp))
-            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); pendingHealthSave = null; AiProvider.clearConversation(context); AiMemory.clear(context); error = ""; notice = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showNewChatConfirm = true }.padding(8.dp), contentAlignment = Alignment.Center) {
                 Text("＋", color = VitalColors.mint, fontSize = 22.sp)
             }
         }
 
+        LaunchedEffect(messages.size, busy, error, notice) {
+            kotlinx.coroutines.yield()
+            val lastItem = chatListState.layoutInfo.totalItemsCount - 1
+            if (lastItem >= 0) chatListState.animateScrollToItem(lastItem)
+        }
+
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            state = chatListState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp),
             verticalArrangement = Arrangement.spacedBy(17.dp)
         ) {
@@ -324,6 +342,11 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .3f), RoundedCornerShape(15.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Не удалось получить ответ", color = VitalColors.critical, style = MaterialTheme.typography.labelLarge)
                     Text(error, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    if (lastFailedPrompt != null) {
+                        TextButton(onClick = { lastFailedPrompt?.let { sendMessage(it, true) } }, enabled = !busy) {
+                            Text("Повторить запрос", color = VitalColors.mint)
+                        }
+                    }
                 }
             }
         }
@@ -361,6 +384,28 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false, activeProviderId); cloudConsent = false }.padding(vertical = 2.dp))
             }
         }
+    }
+
+    if (showNewChatConfirm) {
+        AlertDialog(
+            onDismissRequest = { showNewChatConfirm = false },
+            containerColor = VitalColors.surface,
+            title = { Text("Начать новый диалог?", color = VitalColors.textPrimary) },
+            text = { Text("Текущая переписка будет удалена с устройства вместе с краткой памятью этого диалога. Сохранённые записи библиотеки не затрагиваются.", color = VitalColors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    messages.clear()
+                    pendingHealthSave = null
+                    lastFailedPrompt = null
+                    AiProvider.clearConversation(context)
+                    AiMemory.clear(context)
+                    error = ""
+                    notice = ""
+                    showNewChatConfirm = false
+                }) { Text("Начать заново", color = VitalColors.critical) }
+            },
+            dismissButton = { TextButton(onClick = { showNewChatConfirm = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
+        )
     }
 
     if (showSettings) {
