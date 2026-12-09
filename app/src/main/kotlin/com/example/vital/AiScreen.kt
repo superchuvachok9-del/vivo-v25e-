@@ -58,7 +58,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var showApiKey by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf("") }
     var usageStats by remember { mutableStateOf(AiProvider.loadUsage(context)) }
-    var allowHealthContext by remember { mutableStateOf(HealthMemoryStore.allowAiContext(context)) }
+    var allowHealthContext by remember { mutableStateOf(HealthMemoryStore.allowAiContext(context, AiProvider.load(context).providerId)) }
     var savedConnections by remember {
         mutableStateOf(AiProvider.loadConnections(context).ifEmpty {
             val current = AiProvider.load(context)
@@ -389,6 +389,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                         selectedProviderId = saved.settings.providerId
                                         activeProviderId = saved.settings.providerId
                                         cloudConsent = AiProvider.hasCloudConsent(context, saved.settings.providerId)
+                                        allowHealthContext = HealthMemoryStore.allowAiContext(context, saved.settings.providerId)
                                         apiKey = saved.settings.apiKey
                                         model = saved.settings.model
                                         manualModel = saved.settings.model
@@ -416,6 +417,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             AiProvider.providers.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.name) }, onClick = {
                                     selectedProviderId = option.id
+                                    allowHealthContext = HealthMemoryStore.allowAiContext(context, option.id)
                                     val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
                                     apiKey = saved?.settings?.apiKey.orEmpty()
                                     model = saved?.settings?.model.orEmpty()
@@ -494,13 +496,13 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     }
                     Row(Modifier.fillMaxWidth().clickable {
                         allowHealthContext = !allowHealthContext
-                        HealthMemoryStore.setAllowAiContext(context, allowHealthContext)
+                        HealthMemoryStore.setAllowAiContext(context, allowHealthContext, selectedProviderId)
                     }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.Checkbox(
                             checked = allowHealthContext,
                             onCheckedChange = {
                                 allowHealthContext = it
-                                HealthMemoryStore.setAllowAiContext(context, it)
+                                HealthMemoryStore.setAllowAiContext(context, it, selectedProviderId)
                             }
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
