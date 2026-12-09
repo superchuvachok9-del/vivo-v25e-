@@ -712,7 +712,7 @@ object AiProvider {
                                         require(observedRecordIds.size == 1) {
                                             "Поиск вернул несколько записей или не нашёл ни одной. Уточни название записи, прежде чем менять или удалять её."
                                         }
-                                        require(call.arguments["record_id"] in observedRecordIds) {
+                                        require(call.arguments["record_id"].orEmpty() in observedRecordIds) {
                                             "Перед изменением или удалением найди запись в текущем запросе и используй её точный ID."
                                         }
                                     }
