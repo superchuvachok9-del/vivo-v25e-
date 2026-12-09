@@ -488,17 +488,19 @@ fun ProfileScreen(modifier: Modifier) {
                                     text = { Text(provider.name) },
                                     onClick = {
                                         selectedProviderId = provider.id
-                                        model = ""
+                                        val savedConnection = AiProvider.loadConnections(context).firstOrNull { it.settings.providerId == provider.id }
+                                        apiKey = savedConnection?.settings?.apiKey.orEmpty()
+                                        model = savedConnection?.settings?.model.orEmpty()
                                         models = emptyList()
                                         showModels = false
-                                        providerMessage = ""
+                                        providerMessage = if (savedConnection == null) "Для этого сервиса ещё нет сохранённого подключения." else "Восстановлено сохранённое подключение."
                                         providerMenu = false
                                     }
                                 )
                             }
                         }
                     }
-                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API-ключ") }, singleLine = true, placeholder = { Text("Вставь свой ключ") })
+                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API-ключ") }, singleLine = true, placeholder = { Text("Вставь свой ключ") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                     Text("МОДЕЛЬ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (model.isBlank()) "Модель не выбрана" else model, Modifier.weight(1f), color = if (model.isBlank()) VitalColors.textMuted else VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium)
@@ -515,8 +517,18 @@ fun ProfileScreen(modifier: Modifier) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             if (model.isNotBlank() && apiKey.isNotBlank()) {
-                                AiProvider.save(context, AiProviderSettings(endpoint, model, apiKey, selectedProviderId))
-                                providerMessage = "Настройки сохранены."
+                                val settings = AiProviderSettings(endpoint, model, apiKey, selectedProviderId)
+                                AiProvider.save(context, settings)
+                                val existing = AiProvider.loadConnections(context).firstOrNull {
+                                    it.settings.providerId == selectedProviderId && it.settings.model == model
+                                }
+                                val profile = AiConnectionProfile(
+                                    existing?.id ?: java.util.UUID.randomUUID().toString(),
+                                    "${AiProvider.providers.firstOrNull { it.id == selectedProviderId }?.name ?: "AI"} · $model",
+                                    settings
+                                )
+                                AiProvider.saveConnection(context, profile)
+                                providerMessage = "Подключение сохранено в список переключения."
                             } else providerMessage = "Вставь API-ключ и выбери модель."
                         }) { Text("Сохранить") }
                     }
