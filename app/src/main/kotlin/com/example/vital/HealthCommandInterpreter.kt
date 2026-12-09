@@ -21,14 +21,60 @@ object HealthCommandInterpreter {
     fun isYes(text: String): Boolean = normalize(text) in yes
     fun isNo(text: String): Boolean = normalize(text) in no
 
-    fun detect(text: String): Detection? {
+    fun detect(text: String, history: List<AiChatMessage> = emptyList()): Detection? {
         if (negativeSaveIntent.containsMatchIn(text)) return null
         val explicit = saveVerb.containsMatchIn(text)
         if (explicit && contextualSaveIntent.containsMatchIn(text) &&
             !Regex("(?iu)\\b(мой вес|мой рост|пульс|давление|температура)\\b").containsMatchIn(text)
-        ) return null
+        ) {
+            val contextual = contextualRecord(text, history) ?: return null
+            // Contextual saves always become a reviewable draft first.
+            return Detection(contextual, false)
+        }
         val record = parseKnownMetric(text) ?: if (explicit) noteRecord(text) else null
         return record?.let { Detection(it, explicit) }
+    }
+
+    private fun contextualRecord(command: String, history: List<AiChatMessage>): HealthRecord? {
+        val context = history.takeLast(8).filter { it.content.isNotBlank() }
+        val previousText = context.joinToString("\\n") { it.content }.trim()
+        if (previousText.isBlank()) return null
+
+        val combined = (previousText + "\\n" + command).takeLast(6000)
+        val lower = combined.lowercase()
+        val frequency = Regex("(?iu)(кажд(?:ый|ую)\\s+день|ежедневно|[0-9]+\\s*раза?\\s+в\\s+(?:неделю|день|месяц)|раз\\s+в\\s+(?:неделю|день|месяц))")
+            .find(command)?.value
+            ?: Regex("(?iu)(кажд(?:ый|ую)\\s+день|ежедневно|[0-9]+\\s*раза?\\s+в\\s+(?:неделю|день|месяц)|раз\\s+в\\s+(?:неделю|день|месяц))")
+                .find(previousText)?.value
+
+        val category = when {
+            listOf("лекарств", "препарат", "таблет", "витамин", "добавк", "сыворот", "крем", "средств").any { lower.contains(it) } -> "Препарат или средство"
+            listOf("завтрак", "обед", "ужин", "питани", "калори", "съед").any { lower.contains(it) } -> "Питание"
+            listOf("сон", "спать", "просып", "отбой").any { lower.contains(it) } -> "Сон и режим"
+            listOf("трениров", "упражнен", "ходьб", "бег").any { lower.contains(it) } -> "Активность"
+            else -> "Личная заметка"
+        }
+        val title = when (category) {
+            "Препарат или средство" -> "Режим применения средства"
+            "Питание" -> "План питания"
+            "Сон и режим" -> "Режим сна"
+            "Активность" -> "План активности"
+            else -> "Заметка по контексту диалога"
+        }
+        val details = buildString {
+            append("Сформировано из предыдущей переписки VITAL.\\n")
+            if (frequency != null) append("Частота/режим: ").append(frequency).append(".\\n")
+            append("Контекст для проверки: ").append(previousText.takeLast(3500))
+            if (frequency == null) append("\\nЧастота и расписание не указаны.")
+        }
+        return HealthRecord(
+            category = category,
+            title = title,
+            date = LocalDate.now().toString(),
+            notes = details,
+            source = "Структурировано из контекста переписки по запросу пользователя",
+            verified = false
+        )
     }
 
     fun pendingFromHistory(messages: List<AiChatMessage>): HealthRecord? {
