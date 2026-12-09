@@ -185,7 +185,7 @@ fun AiOrb(modifier: Modifier = Modifier, orbSize: androidx.compose.ui.unit.Dp = 
     Canvas(modifier.size(orbSize)) {
         val canvasSize = this.size
         val center = Offset(canvasSize.width / 2f, canvasSize.height / 2f)
-        drawCircle(Brush.radialGradient(listOf(VitalColors.violet.copy(alpha = .38f), VitalColors.turquoise.copy(alpha = .12f), androidx.compose.ui.graphics.Color.Transparent), center, canvasSize.minDimension / 2f))
+        drawCircle(Brush.radialGradient(listOf(VitalColors.violet.copy(alpha = .38f), VitalColors.turquoise.copy(alpha = .12f), androidx.compose.ui.graphics.Color.Transparent), center = center, radius = canvasSize.minDimension / 2f), radius = canvasSize.minDimension / 2f, center = center)
         drawCircle(Brush.linearGradient(listOf(VitalColors.violet, VitalColors.turquoise)), radius = canvasSize.minDimension * .19f, center = center)
         drawCircle(VitalColors.textPrimary.copy(alpha = .8f), radius = canvasSize.minDimension * .055f, center = center)
     }
