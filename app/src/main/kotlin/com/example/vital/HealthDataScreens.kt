@@ -153,6 +153,8 @@ fun DataScreen(modifier: Modifier) {
     var recordNotes by remember { mutableStateOf("") }
     var recordVerified by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
+    var selectedCategoryFilter by remember { mutableStateOf("Все") }
+    val filteredRecords = if (selectedCategoryFilter == "Все") records else records.filter { it.category == selectedCategoryFilter }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -193,13 +195,23 @@ fun DataScreen(modifier: Modifier) {
                     Text("COLLECTION", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                     Text("Твои материалы", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                 }
-                Text("${records.size} ITEMS", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                Text("${records.size} ЗАПИСЕЙ", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
             }
         }
-        if (records.isEmpty()) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Все", "Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое").forEach { category ->
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (selectedCategoryFilter == category) VitalColors.mint else VitalColors.surface)
+                        .clickable { selectedCategoryFilter = category }.padding(horizontal = 11.dp, vertical = 8.dp)) {
+                        Text(category, color = if (selectedCategoryFilter == category) Color.White else VitalColors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        if (filteredRecords.isEmpty()) {
             item { EmptyState("Здесь пока чисто", "Добавь первую запись. Она сохранится локально и будет доступна для твоей личной истории.") }
         } else {
-            items(records, key = { it.id }) { record ->
+            items(filteredRecords, key = { it.id }) { record ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(VitalColors.surface)
                     .border(1.dp, VitalColors.border, RoundedCornerShape(17.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -259,13 +271,35 @@ fun DataScreen(modifier: Modifier) {
                             Text(type, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    OutlinedTextField(value = recordTitle, onValueChange = { recordTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Название / показатель") })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = recordValue, onValueChange = { recordValue = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Значение") })
-                        OutlinedTextField(value = recordUnit, onValueChange = { recordUnit = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Единица") })
+                    val titleLabel = when (chosen) {
+                        "Лабораторный результат" -> "Название анализа / показатель"
+                        "Препарат или добавка" -> "Название препарата"
+                        "Измерение" -> "Что измеряем (например, вес)"
+                        "Самочувствие", "Заметка о самочувствии" -> "Симптом или состояние"
+                        "Питание" -> "Продукт / приём пищи"
+                        else -> "Название записи"
                     }
-                    OutlinedTextField(value = recordDate, onValueChange = { recordDate = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Дата (например, 2026-12-09)") })
-                    OutlinedTextField(value = recordNotes, onValueChange = { recordNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Заметки / источник / референс") }, minLines = 2)
+                    val valueLabel = when (chosen) {
+                        "Препарат или добавка" -> "Дозировка"
+                        "Самочувствие", "Заметка о самочувствии" -> "Интенсивность (например, 4)"
+                        "Питание" -> "Количество"
+                        else -> "Значение"
+                    }
+                    val notesLabel = when (chosen) {
+                        "Лабораторный результат" -> "Лаборатория, референсный диапазон, комментарий"
+                        "Препарат или добавка" -> "Схема приёма, назначение, дата окончания"
+                        "Измерение" -> "Условия измерения (время, обстоятельства)"
+                        "Самочувствие", "Заметка о самочувствии" -> "Продолжительность, обстоятельства, ощущения"
+                        "Питание" -> "Состав, время приёма пищи"
+                        else -> "Заметки и источник"
+                    }
+                    OutlinedTextField(value = recordTitle, onValueChange = { recordTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(titleLabel) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = recordValue, onValueChange = { recordValue = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(valueLabel) })
+                        OutlinedTextField(value = recordUnit, onValueChange = { recordUnit = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(if (chosen == "Препарат или добавка") "Ед. / форма" else "Единица") })
+                    }
+                    OutlinedTextField(value = recordDate, onValueChange = { recordDate = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Дата (ГГГГ-ММ-ДД)") })
+                    OutlinedTextField(value = recordNotes, onValueChange = { recordNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text(notesLabel) }, minLines = 2)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.Checkbox(checked = recordVerified, onCheckedChange = { recordVerified = it })
                         Text("Я проверил данные — они верны", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
@@ -297,7 +331,7 @@ fun DataScreen(modifier: Modifier) {
                         records = HealthMemoryStore.load(context)
                         editingRecord = null
                         chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
-                        recordDate = ""; recordNotes = ""; recordVerified = false
+                        recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
                         showAdd = false
                     }
                 }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
