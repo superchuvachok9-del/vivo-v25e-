@@ -127,19 +127,19 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -
                     Text("ТВОИ ДАННЫЕ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.2.sp)
                     Text("С чего начнём?", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                 }
-                Text("Все данные  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { onOpenData() }.padding(5.dp))
+                Text("Все данные  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { onOpenData(null) }.padding(5.dp))
             }
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeCategory(Modifier.weight(1f), "Анализы", "Результаты и документы", Color(0xFF5579A8), "A") { onOpenData() }
-                    HomeCategory(Modifier.weight(1f), "Препараты", "Приём и дозировки", VitalColors.terracotta, "+") { onOpenData() }
+                    HomeCategory(Modifier.weight(1f), "Анализы", "Результаты и документы", Color(0xFF5579A8), "A") { onOpenData("Лабораторный результат") }
+                    HomeCategory(Modifier.weight(1f), "Препараты", "Приём и дозировки", VitalColors.terracotta, "+") { onOpenData("Препарат или добавка") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeCategory(Modifier.weight(1f), "Питание", "Рацион и привычки", VitalColors.success, "N") { onOpenData() }
-                    HomeCategory(Modifier.weight(1f), "Самочувствие", "Симптомы и заметки", VitalColors.violet, "心") { onOpenData() }
+                    HomeCategory(Modifier.weight(1f), "Питание", "Рацион и привычки", VitalColors.success, "N") { onOpenData("Питание") }
+                    HomeCategory(Modifier.weight(1f), "Самочувствие", "Симптомы и заметки", VitalColors.violet, "心") { onOpenData("Самочувствие") }
                 }
             }
         }
@@ -147,7 +147,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -
         item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface)
-                    .border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).clickable { onOpenData() }.padding(17.dp),
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).clickable { onOpenData(null) }.padding(17.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(VitalColors.surfaceSoft), contentAlignment = Alignment.Center) {
