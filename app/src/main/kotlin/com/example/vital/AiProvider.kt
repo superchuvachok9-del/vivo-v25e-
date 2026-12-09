@@ -504,7 +504,7 @@ object AiProvider {
         history: List<AiChatMessage>,
         contextSummary: String = "",
         healthContext: String = "",
-        callback: (Result<String>) -> Unit
+        callback: (Result<AiProviderReply>) -> Unit
     ) {
         Thread {
             val result = runCatching {
@@ -546,8 +546,9 @@ object AiProvider {
                 // Native tool calling is enabled only for providers with the
                 // OpenAI Chat Completions protocol. OpenCode Zen is excluded until
                 // its model-specific tool protocol is verified.
-                var toolsEnabled = settings.providerId != "opencode" &&
-                    AiToolEngine.allowsModelRecordSearch(latestQuestion)
+                val allowedModelActions = AiToolEngine.requestedModelActions(latestQuestion)
+                var toolsEnabled = settings.providerId != "opencode" && allowedModelActions.isNotEmpty()
+                var pendingAction: VitalPendingAction? = null
                 var toolRounds = 0
                 var pass = 0
                 var finalReason = ""
@@ -561,9 +562,9 @@ object AiProvider {
                     val payload = JSONObject().put("model", settings.model).put("messages", messages)
                         .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
                     if (toolsEnabled) {
-                        // Only local read access is offered to the model. Writes remain
-                        // behind the explicit save/edit/delete UI confirmation flows.
-                        payload.put("tools", functionToolDefinitions(includeCreate = false))
+                        // Only tools matching the user's explicit latest request are exposed.
+                        // Every write action is staged locally and awaits UI confirmation.
+                        payload.put("tools", functionToolDefinitions(allowedModelActions))
                         payload.put("tool_choice", "auto")
                     }
 
@@ -642,35 +643,48 @@ object AiProvider {
                             throw IllegalStateException("Модель превысила лимит последовательных вызовов инструментов.")
                         }
                         val calls = parseFunctionCalls(message).getOrElse { throw it }
-                        require(calls.all { it.name == "search_records" }) {
-                            "В этом запросе разрешён только инструмент чтения search_records."
+                        require(calls.all { it.name in allowedModelActions }) {
+                            "Модель запросила действие, которого пользователь не разрешал этим сообщением."
                         }
-                        // Preserve the provider's original tool call envelope and IDs;
-                        // never execute model-provided text as code or a storage command.
+                        require(calls.count { it.name != "search_records" } <= 1) {
+                            "За один шаг можно подготовить только одно изменение данных."
+                        }
                         messages.put(JSONObject(message.toString()).put("role", "assistant"))
                         for (call in calls) {
-                            val resultText = AiToolEngine.executeReadOnly(
-                                context, call.name, call.arguments
-                            ).fold(
-                                onSuccess = { records ->
-                                    if (records.isEmpty()) "Локальных записей по запросу не найдено."
-                                    else buildString {
-                                        append("Найдено записей: ").append(records.size).append("\n")
-                                        records.forEachIndexed { index, record ->
-                                            append(index + 1).append(". ")
-                                                .append(record.title.take(120))
-                                                .append(" [").append(record.category.take(60)).append("]")
-                                            if (record.value.isNotBlank()) append(" — ")
-                                                .append(record.value.take(120)).append(" ")
-                                                .append(record.unit.take(40))
-                                            if (record.date.isNotBlank()) append("; дата: ").append(record.date.take(10))
-                                            if (record.notes.isNotBlank()) append("; заметка: ").append(record.notes.take(240))
-                                            append("\n")
-                                        }
-                                    }.take(12000)
-                                },
-                                onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
-                            )
+                            val resultText = when (call.name) {
+                                "search_records" -> AiToolEngine.executeReadOnly(
+                                    context, call.name, call.arguments
+                                ).fold(
+                                    onSuccess = { records ->
+                                        if (records.isEmpty()) "Локальных записей по запросу не найдено."
+                                        else buildString {
+                                            append("Найдено записей: ").append(records.size).append("\n")
+                                            records.forEachIndexed { index, record ->
+                                                append(index + 1).append(". ID: ").append(record.id)
+                                                    .append(" | ").append(record.title.take(120))
+                                                    .append(" [").append(record.category.take(60)).append("]")
+                                                if (record.value.isNotBlank()) append(" — ")
+                                                    .append(record.value.take(120)).append(" ")
+                                                    .append(record.unit.take(40))
+                                                if (record.date.isNotBlank()) append("; дата: ").append(record.date.take(10))
+                                                if (record.notes.isNotBlank()) append("; заметка: ").append(record.notes.take(240))
+                                                append("\n")
+                                            }
+                                        }.take(12000)
+                                    },
+                                    onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
+                                )
+                                "create_record", "update_record", "delete_record" -> {
+                                    require(pendingAction == null) {
+                                        "В одном запросе уже подготовлено действие. Сначала подтверди или отмени его."
+                                    }
+                                    pendingAction = AiToolEngine.stageModelAction(
+                                        context, call.name, call.arguments
+                                    ).getOrElse { throw it }
+                                    "Действие подготовлено и сохранено как зашифрованный черновик. Архив пока не изменён. Требуется явное подтверждение пользователя. Сводка: ${pendingAction?.summary.orEmpty()}"
+                                }
+                                else -> throw IllegalArgumentException("Инструмент не разрешён.")
+                            }
                             messages.put(JSONObject()
                                 .put("role", "tool")
                                 .put("tool_call_id", call.id)
@@ -717,7 +731,7 @@ object AiProvider {
                     if (!usageEstimated) completionTotal else (finalAnswer.length / 4).toLong(),
                     usageEstimated
                 )
-                finalAnswer
+                AiProviderReply(finalAnswer, pendingAction)
             }
             main.post { callback(result) }
         }.start()
