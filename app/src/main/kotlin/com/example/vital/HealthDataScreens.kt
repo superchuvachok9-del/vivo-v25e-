@@ -77,8 +77,17 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
         val number = record.value.trim().replace(',', '.').toFloatOrNull()
         if (number == null) null else (record.title.trim() + " · " + record.unit.trim()) to (record to number)
     }.groupBy({ it.first }, { it.second })
-    val trend = numericGroups.entries.firstOrNull { it.value.size >= 2 }
-    val dates = trend?.value?.sortedBy { it.first.date }.orEmpty()
+    val trendGroups = numericGroups.filterValues { it.size >= 2 }
+    var selectedTrendKey by remember { mutableStateOf("") }
+    LaunchedEffect(trendGroups.keys.toList()) {
+        if (selectedTrendKey !in trendGroups.keys) selectedTrendKey = trendGroups.keys.firstOrNull().orEmpty()
+    }
+    val trend = trendGroups.entries.firstOrNull { it.key == selectedTrendKey }
+    val dates = trend?.value?.sortedWith(
+        compareBy { point ->
+            runCatching { java.time.LocalDate.parse(point.first.date) }.getOrNull() ?: java.time.LocalDate.MIN
+        }
+    ).orEmpty()
     val latest = measurements.firstOrNull()
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 21.dp),
@@ -119,13 +128,27 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
                 HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurements.size.toString(), "записано", VitalColors.terracotta)
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
-                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", if (trend != null) "1" else "—", if (trend != null) "доступен" else "нужны 2 точки", VitalColors.violet)
+                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", if (trendGroups.isNotEmpty()) trendGroups.size.toString() else "—", if (trendGroups.isNotEmpty()) "доступно" else "нужны 2 точки", VitalColors.violet)
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("ИЗМЕНЕНИЯ СО ВРЕМЕНЕМ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Твоя динамика", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                if (trendGroups.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(trendGroups.keys.toList()) { metric ->
+                            Box(
+                                Modifier.clip(RoundedCornerShape(18.dp))
+                                    .background(if (selectedTrendKey == metric) VitalColors.mint else VitalColors.surface)
+                                    .clickable { selectedTrendKey = metric }
+                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                            ) {
+                                Text(metric, color = if (selectedTrendKey == metric) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
                 if (trend != null) {
                     Text(trend.key, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     VitalSparkline(Modifier.fillMaxWidth().height(150.dp), dates.map { it.second }, VitalColors.turquoise)
