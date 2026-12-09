@@ -219,6 +219,26 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("VITAL", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+                                Text(
+                                    "＋ Сохранить ответ в данные",
+                                    color = VitalColors.mint,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable {
+                                        HealthMemoryStore.save(
+                                            context,
+                                            HealthRecord(
+                                                category = "Другое",
+                                                title = "Заметка из диалога с VITAL",
+                                                date = java.time.LocalDate.now().toString(),
+                                                notes = message.content,
+                                                source = "Сохранено пользователем из ответа VITAL",
+                                                verified = false
+                                            )
+                                        )
+                                        error = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием."
+                                    }.padding(vertical = 5.dp)
+                                )
                             }
                         }
                     }
