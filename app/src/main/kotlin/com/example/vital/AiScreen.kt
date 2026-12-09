@@ -208,7 +208,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             }
             Spacer(Modifier.width(7.dp))
-            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); AiProvider.clearConversation(context); AiMemory.clear(context); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); pendingHealthSave = null; AiProvider.clearConversation(context); AiMemory.clear(context); error = ""; notice = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
                 Text("＋", color = VitalColors.mint, fontSize = 22.sp)
             }
         }
@@ -338,7 +338,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 Text("Настройки", color = VitalColors.mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { showSettings = true }.padding(4.dp))
             }
             if (cloudConsent) {
-                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false); cloudConsent = false }.padding(vertical = 2.dp))
+                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false, selectedProviderId); cloudConsent = false }.padding(vertical = 2.dp))
             }
         }
     }
@@ -380,6 +380,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     onClick = {
                                         AiProvider.setActiveConnection(context, saved)
                                         selectedProviderId = saved.settings.providerId
+                                        cloudConsent = AiProvider.hasCloudConsent(context, saved.settings.providerId)
                                         apiKey = saved.settings.apiKey
                                         model = saved.settings.model
                                         manualModel = saved.settings.model
@@ -407,6 +408,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             AiProvider.providers.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.name) }, onClick = {
                                     selectedProviderId = option.id
+                                    cloudConsent = AiProvider.hasCloudConsent(context, option.id)
                                     val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
                                     apiKey = saved?.settings?.apiKey.orEmpty()
                                     model = saved?.settings?.model.orEmpty()
@@ -527,7 +529,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             },
             confirmButton = {
                 TextButton(onClick = {
-                    AiProvider.setCloudConsent(context, true)
+                    AiProvider.setCloudConsent(context, true, selectedProviderId)
                     cloudConsent = true
                     showConsent = false
                     val pending = pendingConsentText
