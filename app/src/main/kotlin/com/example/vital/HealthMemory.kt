@@ -107,6 +107,43 @@ object HealthMemoryStore {
             .toString(2)
     }
 
+    // Import a VITAL JSON backup by merging new record IDs. Existing records are never overwritten.
+    fun importJsonResult(context: Context, json: String): Result<Int> = runCatching {
+        require(json.length <= 5_000_000) { "Файл слишком большой для безопасного импорта (максимум 5 МБ)." }
+        val root = JSONObject(json)
+        require(root.optString("app") == "VITAL") { "Это не файл резервной копии VITAL." }
+        val array = root.optJSONArray("records")
+            ?: throw IllegalArgumentException("В файле отсутствует список записей.")
+        require(array.length() <= 10000) { "В архиве слишком много записей." }
+        val imported = (0 until array.length()).map { index ->
+            val item = array.optJSONObject(index)
+                ?: throw IllegalArgumentException("Запись №${index + 1} имеет неверный формат.")
+            val title = item.optString("title").trim()
+            val category = item.optString("category").trim()
+            require(title.isNotBlank() && category.isNotBlank()) {
+                "У записи №${index + 1} отсутствует название или категория."
+            }
+            HealthRecord(
+                id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                category = category,
+                title = title,
+                value = item.optString("value"),
+                unit = item.optString("unit"),
+                date = item.optString("date"),
+                notes = item.optString("notes"),
+                source = item.optString("source", "Импортировано из резервной копии"),
+                verified = item.optBoolean("verified", false)
+            )
+        }
+        val current = loadResult(context).getOrElse {
+            throw IllegalStateException("Не удалось безопасно прочитать текущий архив. Импорт отменён, существующие данные не изменены.", it)
+        }
+        val existingIds = current.map { it.id }.toHashSet()
+        val additions = imported.filter { existingIds.add(it.id) }
+        persist(context, current + additions).getOrThrow()
+        additions.size
+    }
+
     // Legacy export must not silently produce an empty archive on read failure.
     fun exportJson(context: Context): String = exportJsonResult(context).getOrElse {
         throw IllegalStateException("Экспорт отменён: не удалось безопасно прочитать записи.", it)
