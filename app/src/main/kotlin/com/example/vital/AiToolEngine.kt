@@ -321,21 +321,21 @@ object AiToolEngine {
         val q = text.trim().lowercase()
         if (q.isBlank()) return emptySet()
         val actions = linkedSetOf<String>()
-        val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:ищи|ищите|смотри|читай|используй|обращайся|search|read|use)\\b").containsMatchIn(q)
+        val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:ищ\\w*|смотр\\w*|чита\\w*|использ\\w*|обраща\\w*|search|read|use)\\b").containsMatchIn(q)
         if (!deniesSearch && (allowsModelRecordSearch(text) ||
             Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q))) {
             actions.add("search_records")
         }
-        val deniesCreate = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:записывай|запиши|сохраняй|сохрани|добавляй|добавь|создавай|создай|save|create)\\b").containsMatchIn(q)
+        val deniesCreate = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:запис\\w*|сохран\\w*|добав\\w*|созда\\w*|save|create)\\b").containsMatchIn(q)
         if (!deniesCreate && Regex("(?iu)(запиши|сохрани|добавь\\s+(?:запись|заметку)|создай\\s+(?:запись|заметку)|добавить\\s+(?:запись|заметку)|save\\s+(?:this|a\\s+note)|create\\s+(?:a\\s+)?record)").containsMatchIn(q)) {
             actions.add("create_record")
         }
-        val deniesUpdate = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:изменяй|измени|исправляй|исправь|обновляй|обнови|редактируй|отредактируй|поменяй|update|edit)\\b").containsMatchIn(q)
+        val deniesUpdate = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:измен\\w*|исправ\\w*|обнов\\w*|редактир\\w*|поменя\\w*|update|edit)\\b").containsMatchIn(q)
         if (!deniesSearch && !deniesUpdate && Regex("(?iu)(измени|изменить|исправь|обнови|отредактируй|поменяй|update|edit)").containsMatchIn(q)) {
             actions.add("search_records")
             actions.add("update_record")
         }
-        val deniesDelete = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:удаляй|удали|убирай|убери|delete|remove)\\b").containsMatchIn(q)
+        val deniesDelete = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:удал\\w*|убира\\w*|delete|remove)\\b").containsMatchIn(q)
         if (!deniesSearch && !deniesDelete && Regex("(?iu)(удали|удалить|убери\\s+запись|delete|remove\\s+(?:this|the)\\s+record)").containsMatchIn(q)) {
             actions.add("search_records")
             actions.add("delete_record")
