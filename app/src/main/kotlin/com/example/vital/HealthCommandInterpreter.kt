@@ -11,11 +11,11 @@ object HealthCommandInterpreter {
     data class Detection(val record: HealthRecord, val explicitSave: Boolean)
 
     private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести)\\b")
-    private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да, сохрани", "да, запиши")
-    private val no = setOf("нет", "не надо", "не сохраняй", "не записывай", "просто обсудим", "не нужно")
+    private val yes = Regex("^(да|давай|сохрани|запиши|подтверждаю|ага|конечно)([ ,.!?].*)?$")
+    private val no = Regex("^(нет|не надо|не сохраняй|не записывай|просто обсудим|не нужно)([ ,.!?].*)?$")
 
-    fun isYes(text: String): Boolean = normalize(text) in yes
-    fun isNo(text: String): Boolean = normalize(text) in no
+    fun isYes(text: String): Boolean = yes.matches(normalize(text))
+    fun isNo(text: String): Boolean = no.matches(normalize(text))
 
     fun detect(text: String): Detection? {
         val explicit = saveVerb.containsMatchIn(text)
@@ -55,6 +55,18 @@ object HealthCommandInterpreter {
 
         val pressure = match(Regex("(?:давление|артериальное давление)\\D{0,24}([0-9]{2,3})\\s*[/\\\\-]\\s*([0-9]{2,3})"))
         if (pressure != null) return record("Артериальное давление", "${pressure.groupValues[1]}/${pressure.groupValues[2]}", "мм рт. ст.")
+
+        val wellbeing = Regex("(?iu)(я\\s+(сегодня\\s+)?(плохо спал[а]?|не выспалс[яь]|устал[а]?|чувствую себя)|у меня\\s+(болит|тошнит|головокружение)|сегодня\\s+(болит|тошнит|чувствую себя))").containsMatchIn(normalized)
+        if (wellbeing) {
+            return HealthRecord(
+                category = "Самочувствие",
+                title = "Самочувствие",
+                date = date,
+                notes = text.trim(),
+                source = "Введено пользователем в чате VITAL",
+                verified = false
+            )
+        }
 
         return null
     }
