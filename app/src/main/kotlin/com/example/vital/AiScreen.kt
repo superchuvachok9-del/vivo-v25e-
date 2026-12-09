@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import java.util.UUID
 
 @Composable
 fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) -> Unit) {
@@ -55,6 +56,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var settingsMessage by remember { mutableStateOf("") }
     var usageStats by remember { mutableStateOf(AiProvider.loadUsage(context)) }
     var allowHealthContext by remember { mutableStateOf(HealthMemoryStore.allowAiContext(context)) }
+    var savedConnections by remember { mutableStateOf(AiProvider.loadConnections(context)) }
+    var showSavedConnections by remember { mutableStateOf(false) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
@@ -70,11 +73,22 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             settingsMessage = "Добавь API-ключ и укажи модель."
             return
         }
-        AiProvider.save(context, AiProviderSettings(provider.endpoint, chosenModel, apiKey, provider.id))
+        val settings = AiProviderSettings(provider.endpoint, chosenModel, apiKey.trim(), provider.id)
+        val existing = savedConnections.firstOrNull {
+            it.settings.providerId == settings.providerId && it.settings.model == settings.model
+        }
+        val profile = AiConnectionProfile(
+            id = existing?.id ?: UUID.randomUUID().toString(),
+            label = "${provider.name} · $chosenModel",
+            settings = settings
+        )
+        AiProvider.save(context, settings)
+        AiProvider.saveConnection(context, profile)
+        savedConnections = AiProvider.loadConnections(context)
         model = chosenModel
         manualModel = chosenModel
         configured = AiProvider.isConfigured(context)
-        settingsMessage = "Подключение сохранено на устройстве."
+        settingsMessage = "Подключение сохранено. Его можно выбрать в списке выше."
     }
 
     fun sendMessage(raw: String) {
@@ -261,6 +275,45 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("СОХРАНЁННЫЕ ПОДКЛЮЧЕНИЯ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Box {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
+                                .clickable { showSavedConnections = true }.padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(if (savedConnections.isEmpty()) "Пока нет сохранённых подключений" else "Выбрать подключение", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                Text(if (savedConnections.isEmpty()) "Сохрани API и модель — они появятся здесь" else "${savedConnections.size} сохранено · ключи хранятся зашифрованно", color = VitalColors.textMuted, fontSize = 10.sp)
+                            }
+                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
+                        }
+                        DropdownMenu(expanded = showSavedConnections, onDismissRequest = { showSavedConnections = false }) {
+                            savedConnections.forEach { saved ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(saved.label, color = VitalColors.textPrimary)
+                                            Text(saved.settings.providerId + " · " + saved.settings.model, color = VitalColors.textMuted, fontSize = 10.sp)
+                                        }
+                                    },
+                                    onClick = {
+                                        AiProvider.setActiveConnection(context, saved)
+                                        selectedProviderId = saved.settings.providerId
+                                        apiKey = saved.settings.apiKey
+                                        model = saved.settings.model
+                                        manualModel = saved.settings.model
+                                        models = emptyList()
+                                        configured = AiProvider.isConfigured(context)
+                                        settingsMessage = "Подключение переключено. История диалога сохранена."
+                                        showSavedConnections = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("ПЕРЕКЛЮЧЕНИЕ МОДЕЛЕЙ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Text("Все модели продолжают один и тот же диалог: предыдущие сообщения и ответы VITAL сохраняются и передаются следующей модели как контекст.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     Text("ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                     Box {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).clickable { showProviderMenu = true }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -274,10 +327,12 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             AiProvider.providers.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.name) }, onClick = {
                                     selectedProviderId = option.id
-                                    model = ""
-                                    manualModel = ""
+                                    val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
+                                    apiKey = saved?.settings?.apiKey.orEmpty()
+                                    model = saved?.settings?.model.orEmpty()
+                                    manualModel = model
                                     models = emptyList()
-                                    settingsMessage = ""
+                                    settingsMessage = if (saved != null) "Найдено сохранённое подключение этого провайдера." else "Введи API-ключ и выбери модель."
                                     showProviderMenu = false
                                 })
                             }
@@ -367,7 +422,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     if (settingsMessage.isNotBlank()) {
                         Text(settingsMessage, color = if (settingsMessage.contains("сохранено")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("Ключ хранится локально в зашифрованном виде. Запросы отправляются выбранному провайдеру. Используй только сервисы, которым доверяешь.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Ключи подключений хранятся локально в зашифрованном виде. Переключение модели не очищает переписку: новая модель получает доступный контекст этого диалога. Используй только сервисы, которым доверяешь.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
