@@ -72,7 +72,7 @@ object AiProvider {
      * Completions tools parameter. Actual support is model-dependent; callers
      * must retain a fallback to ordinary chat completions.
      */
-    fun functionToolDefinitions(): JSONArray {
+    fun functionToolDefinitions(includeCreate: Boolean = true): JSONArray {
         fun property(description: String, type: String = "string") =
             JSONObject().put("type", type).put("description", description)
 
@@ -107,7 +107,7 @@ object AiProvider {
                     .put("properties", writeProperties)
                     .put("required", JSONArray().put("title").put("category").put("notes"))
                     .put("additionalProperties", false)))
-        return JSONArray().put(search).put(create)
+        return JSONArray().put(search).also { if (includeCreate) it.put(create) }
     }
 
     /**
@@ -511,86 +511,167 @@ object AiProvider {
                     if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
                 val latestQuestion = history.lastOrNull { it.role == "user" }?.content.orEmpty()
-                // Some compatible providers stop at max_tokens. Continue only when the
-                // provider explicitly reports finish_reason=length; never guess from text.
-                val maxTokens = if (needsCarefulAnswer(latestQuestion)) 6000 else 4500
-                val answerParts = ArrayList<String>()
+                // Native tool calling is enabled only for providers with the
+                // OpenAI Chat Completions protocol. OpenCode Zen is excluded until
+                // its model-specific tool protocol is verified.
+                var toolsEnabled = settings.providerId != "opencode"
+                var toolRounds = 0
+                var pass = 0
                 var finalReason = ""
                 var promptTotal = 0L
                 var completionTotal = 0L
                 var usageEstimated = false
-                var pass = 0
-                do {
+                val answerParts = ArrayList<String>()
+                val maxTokens = if (needsCarefulAnswer(latestQuestion)) 6000 else 4500
+
+                while (pass < 3) {
                     val payload = JSONObject().put("model", settings.model).put("messages", messages)
                         .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
-                    val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
-                    val parsed = try {
-                        conn.requestMethod = "POST"
-                        conn.doOutput = true
-                        conn.setRequestProperty("Content-Type", "application/json")
-                        conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
-                        val root = JSONObject(readBody(conn))
-                        val usage = root.optJSONObject("usage")
-                        val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
-                        val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
-                        val choice = root.optJSONArray("choices")?.optJSONObject(0)
-                            ?: throw IllegalStateException(
-                                root.optJSONObject("error")?.optString("message")
-                                    ?.takeIf { !it.isNullOrBlank() }
-                                    ?: "Провайдер не вернул вариант ответа. Проверь модель и её API-совместимость."
-                            )
-                        val message = choice.optJSONObject("message")
-                            ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
-                        val rawContent = message.opt("content")
-                        val textPart = when (rawContent) {
-                            is String -> rawContent
-                            is JSONArray -> buildString {
-                                for (index in 0 until rawContent.length()) {
-                                    val part = rawContent.optJSONObject(index) ?: continue
-                                    val type = part.optString("type")
-                                    if (type == "text" || type == "output_text") {
-                                        append(part.optString("text").takeIf { it != "null" }.orEmpty())
-                                    }
+                    if (toolsEnabled) {
+                        // Only local read access is offered to the model. Writes remain
+                        // behind the explicit save/edit/delete UI confirmation flows.
+                        payload.put("tools", functionToolDefinitions(includeCreate = false))
+                        payload.put("tool_choice", "auto")
+                    }
+
+                    fun performRequest(requestPayload: JSONObject): JSONObject {
+                        val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
+                        try {
+                            conn.requestMethod = "POST"
+                            conn.doOutput = true
+                            conn.setRequestProperty("Content-Type", "application/json")
+                            conn.outputStream.use {
+                                it.write(requestPayload.toString().toByteArray(StandardCharsets.UTF_8))
+                            }
+                            return JSONObject(readBody(conn))
+                        } finally {
+                            conn.disconnect()
+                        }
+                    }
+
+                    val root = try {
+                        performRequest(payload)
+                    } catch (failure: Exception) {
+                        val detail = failure.message.orEmpty().lowercase()
+                        val toolsRejected = toolsEnabled && (
+                            detail.contains("tool") || detail.contains("function")
+                        ) && listOf("unsupported", "not support", "unknown parameter", "unrecognized", "invalid").any {
+                            detail.contains(it)
+                        }
+                        if (!toolsRejected) throw failure
+                        // Retry exactly once without optional tool fields. This keeps
+                        // ordinary chat working on compatible-but-limited endpoints.
+                        toolsEnabled = false
+                        performRequest(JSONObject(payload.toString()).apply {
+                            remove("tools")
+                            remove("tool_choice")
+                        })
+                    }
+
+                    val usage = root.optJSONObject("usage")
+                    val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
+                    val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
+                    val choice = root.optJSONArray("choices")?.optJSONObject(0)
+                        ?: throw IllegalStateException(
+                            root.optJSONObject("error")?.optString("message")
+                                ?.takeIf { !it.isNullOrBlank() }
+                                ?: "Провайдер не вернул вариант ответа. Проверь модель и её API-совместимость."
+                        )
+                    val message = choice.optJSONObject("message")
+                        ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
+                    val rawContent = message.opt("content")
+                    val textPart = when (rawContent) {
+                        is String -> rawContent
+                        is JSONArray -> buildString {
+                            for (index in 0 until rawContent.length()) {
+                                val part = rawContent.optJSONObject(index) ?: continue
+                                val type = part.optString("type")
+                                if (type == "text" || type == "output_text") {
+                                    append(part.optString("text").takeIf { it != "null" }.orEmpty())
                                 }
                             }
-                            else -> ""
-                        }.trim()
-                        val reason = choice.optString("finish_reason").takeIf { it != "null" }.orEmpty()
-                        Triple(textPart, reason, Pair(promptTokens, completionTokens))
-                    } catch (failure: Exception) {
-                        if (pass > 0) {
-                            finalReason = "continuation_error"
+                        }
+                        else -> ""
+                    }.trim()
+                    val reason = choice.optString("finish_reason").takeIf { it != "null" }.orEmpty()
+
+                    if (promptTokens >= 0) promptTotal += promptTokens else usageEstimated = true
+                    if (completionTokens >= 0) completionTotal += completionTokens else usageEstimated = true
+
+                    val rawCalls = message.optJSONArray("tool_calls")
+                    if (rawCalls != null && rawCalls.length() > 0) {
+                        if (!toolsEnabled) {
+                            if (textPart.isNotBlank()) answerParts.add(textPart)
+                            finalReason = reason
                             break
                         }
-                        throw failure
-                    } finally {
-                        conn.disconnect()
+                        if (toolRounds >= 2) {
+                            throw IllegalStateException("Модель превысила лимит последовательных вызовов инструментов.")
+                        }
+                        val calls = parseFunctionCalls(message).getOrElse { throw it }
+                        require(calls.all { it.name == "search_records" }) {
+                            "В этом запросе разрешён только инструмент чтения search_records."
+                        }
+                        // Preserve the provider's original tool call envelope and IDs;
+                        // never execute model-provided text as code or a storage command.
+                        messages.put(JSONObject(message.toString()).put("role", "assistant"))
+                        for (call in calls) {
+                            val resultText = AiToolEngine.executeReadOnly(
+                                context, call.name, call.arguments
+                            ).fold(
+                                onSuccess = { records ->
+                                    if (records.isEmpty()) "Локальных записей по запросу не найдено."
+                                    else buildString {
+                                        append("Найдено записей: ").append(records.size).append("\\n")
+                                        records.forEachIndexed { index, record ->
+                                            append(index + 1).append(". ")
+                                                .append(record.title.take(120))
+                                                .append(" [").append(record.category.take(60)).append("]")
+                                            if (record.value.isNotBlank()) append(" — ")
+                                                .append(record.value.take(120)).append(" ")
+                                                .append(record.unit.take(40))
+                                            if (record.date.isNotBlank()) append("; дата: ").append(record.date.take(10))
+                                            if (record.notes.isNotBlank()) append("; заметка: ").append(record.notes.take(240))
+                                            append("\\n")
+                                        }
+                                    }.take(12000)
+                                },
+                                onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
+                            )
+                            messages.put(JSONObject()
+                                .put("role", "tool")
+                                .put("tool_call_id", call.id)
+                                .put("content", resultText))
+                        }
+                        toolRounds++
+                        pass++
+                        continue
                     }
-                    val part = parsed.first
-                    if (part.isBlank() || part == "null") {
+
+                    if (textPart.isBlank() || textPart == "null") {
                         if (pass > 0) {
                             finalReason = "continuation_empty"
                             break
                         }
                         throw IllegalStateException("Модель вернула пустой текст вместо ответа. Проверь совместимость провайдера и модели.")
                     }
-                    answerParts.add(part)
-                    finalReason = parsed.second
-                    val promptTokens = parsed.third.first
-                    val completionTokens = parsed.third.second
-                    if (promptTokens >= 0) promptTotal += promptTokens else usageEstimated = true
-                    if (completionTokens >= 0) completionTotal += completionTokens else usageEstimated = true
+                    answerParts.add(textPart)
+                    finalReason = reason
                     pass++
                     if (finalReason == "length" && pass < 3) {
-                        messages.put(JSONObject().put("role", "assistant").put("content", part))
+                        messages.put(JSONObject().put("role", "assistant").put("content", textPart))
                         messages.put(JSONObject().put(
                             "role", "user"
                         ).put("content",
                             "Продолжи предыдущий ответ строго с того места, где он оборвался. Не повторяй уже сказанное. Заверши все начатые пункты и предложения."
                         ))
+                        continue
                     }
-                } while (finalReason == "length" && pass < 3)
-
+                    break
+                }
+                if (answerParts.isEmpty() && finalReason.isBlank()) {
+                    throw IllegalStateException("Не удалось получить ответ от модели.")
+                }
                 var finalAnswer = answerParts.joinToString("\n\n")
                 if (finalReason == "length") {
                     finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
