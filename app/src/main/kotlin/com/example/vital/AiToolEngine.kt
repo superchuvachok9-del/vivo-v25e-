@@ -76,10 +76,11 @@ object AiToolEngine {
         val pending = loadPending(context).getOrElse {
             return Result.failure(it)
         } ?: return Result.failure(IllegalStateException("Нет ожидающей подтверждения записи."))
-        return HealthMemoryStore.save(context, pending).map { saved ->
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        return HealthMemoryStore.save(context, pending).map {
+            val cleared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(PENDING_KEY).commit()
-            saved
+            check(cleared) { "Запись добавлена, но не удалось очистить черновик. Не подтверждай её повторно." }
+            pending
         }
     }
 
@@ -87,6 +88,36 @@ object AiToolEngine {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(PENDING_KEY).commit()
     }
+
+    /** Read-only search. Returns only matching local records. */
+    fun searchRecords(context: Context, query: String, limit: Int = 20): Result<List<HealthRecord>> =
+        HealthMemoryStore.loadResult(context).map { records ->
+            val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+            if (terms.isEmpty()) records.take(limit.coerceIn(1, 100))
+            else records.map { record ->
+                val haystack = listOf(record.category, record.title, record.value, record.unit, record.date, record.notes)
+                    .joinToString(" ").lowercase()
+                record to terms.count { haystack.contains(it) }
+            }.filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<HealthRecord, Int>> { it.second }.thenByDescending { it.first.date })
+                .take(limit.coerceIn(1, 100)).map { it.first }
+        }
+
+    /** Updates an existing record without changing its identity. */
+    fun updateRecord(context: Context, id: String, updated: HealthRecord): Result<HealthRecord> {
+        val existing = HealthMemoryStore.loadResult(context).getOrElse { return Result.failure(it) }
+            .firstOrNull { it.id == id }
+            ?: return Result.failure(IllegalArgumentException("Запись не найдена."))
+        val safe = updated.copy(
+            id = existing.id,
+            source = if (updated.source.isBlank()) existing.source else updated.source
+        )
+        return HealthMemoryStore.save(context, safe).map { safe }
+    }
+
+    /** Deletion is a separate explicit operation, never implicit. */
+    fun deleteRecord(context: Context, id: String): Result<Unit> =
+        HealthMemoryStore.delete(context, id)
 
     fun createLocalNote(text: String): HealthRecord {
         val clean = text.trim()
