@@ -21,9 +21,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit, onOpenProfile: () -> Unit) {
+    val context = LocalContext.current
+    val healthRecords = remember { HealthMemoryStore.load(context) }
+    val measurementCount = healthRecords.count { it.category.contains("Измерение", ignoreCase = true) }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(23.dp),
@@ -88,11 +92,11 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
                         Text("ТВОЯ КАРТИНА", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.2.sp)
                         Text("Всё начинается с тебя", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text("Пока пусто", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
+                    Text(if (healthRecords.isEmpty()) "Начни с первой записи" else "Данные обновлены", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    HomeMetric(Modifier.weight(1f), "ЗАПИСИ", "—", "добавь первую", VitalColors.turquoise)
-                    HomeMetric(Modifier.weight(1f), "ДИНАМИКА", "—", "появится со временем", VitalColors.terracotta)
+                    HomeMetric(Modifier.weight(1f), "ЗАПИСИ", healthRecords.size.toString(), if (healthRecords.isEmpty()) "добавь первую" else "в личной истории", VitalColors.turquoise)
+                    HomeMetric(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurementCount.toString(), if (measurementCount < 2) "нужны для динамики" else "есть данные для анализа", VitalColors.terracotta)
                 }
             }
         }
@@ -100,22 +104,19 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
         item {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                    .background(Color(0xFFE7E9DF)).border(1.dp, Color(0xFFDCE1D6), RoundedCornerShape(25.dp))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                    .background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(25.dp))
+                    .clickable { onOpenData() }.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("ВИЗУАЛЬНЫЙ ПРИМЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
-                        Text("Твоя динамика", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                    }
-                    Text("↗", color = VitalColors.mint, fontSize = 22.sp)
-                }
-                PreviewSignalGraph(Modifier.fillMaxWidth().height(76.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Графики на основе твоих записей", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    Text("Скоро", color = VitalColors.mint, style = MaterialTheme.typography.labelMedium)
-                }
+                Text("ПОСЛЕДНЯЯ ЗАПИСЬ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
+                val latest = healthRecords.firstOrNull()
+                Text(latest?.title ?: "Твоя динамика появится здесь", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (latest == null) "Добавь измерения или результаты — VITAL покажет изменения на основе реальных данных."
+                    else listOf(latest.date, latest.value, latest.unit, latest.category).filter { it.isNotBlank() }.joinToString(" · "),
+                    color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall
+                )
+                Text("Открыть историю  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
             }
         }
 
