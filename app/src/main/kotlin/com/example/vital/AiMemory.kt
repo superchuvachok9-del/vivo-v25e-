@@ -77,7 +77,7 @@ object AiMemory {
         }
 
         if (previous.isNotBlank()) {
-            previous.split("\\n")
+            previous.split("\n")
                 .map { it.trim() }
                 .filter { it.startsWith("• ") }
                 .forEach { facts.add(it) }
@@ -86,7 +86,7 @@ object AiMemory {
         val header = "Краткая память предыдущей переписки. Это выдержки из диалога, а не проверенные медицинские факты:"
         val result = StringBuilder(header)
         facts.forEach { line ->
-            if (result.length + line.length + 1 <= MAX_SUMMARY_CHARS) result.append("\\n").append(line)
+            if (result.length + line.length + 1 <= MAX_SUMMARY_CHARS) result.append("\n").append(line)
         }
         return result.toString()
     }
