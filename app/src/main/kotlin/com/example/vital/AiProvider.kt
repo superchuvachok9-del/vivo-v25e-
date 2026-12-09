@@ -26,6 +26,12 @@ data class AiProviderSettings(
 
 data class AiProviderOption(val id: String, val name: String, val endpoint: String)
 
+data class AiConnectionProfile(
+    val id: String,
+    val label: String,
+    val settings: AiProviderSettings
+)
+
 
 
 data class AiChatMessage(val role: String, val content: String)
@@ -81,6 +87,76 @@ object AiProvider {
             .putString("model", settings.model.trim())
             .putString("secret", encrypt(settings.apiKey.trim()))
             .apply()
+    }
+
+    fun loadConnections(context: Context): List<AiConnectionProfile> {
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("saved_connections_v1", null)
+        val raw = decrypt(encrypted)
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val id = item.optString("id")
+                val providerId = item.optString("provider_id")
+                val provider = providers.firstOrNull { it.id == providerId } ?: return@mapNotNull null
+                val key = decrypt(item.optString("secret"))
+                val model = item.optString("model")
+                if (id.isBlank() || key.isBlank() || model.isBlank()) return@mapNotNull null
+                AiConnectionProfile(id, item.optString("label", provider.name), AiProviderSettings(provider.endpoint, model, key, providerId))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveConnection(context: Context, profile: AiConnectionProfile) {
+        val profiles = loadConnections(context).filterNot { it.id == profile.id }.toMutableList()
+        profiles.add(0, profile)
+        val array = JSONArray()
+        profiles.take(20).forEach { saved ->
+            array.put(JSONObject()
+                .put("id", saved.id)
+                .put("label", saved.label)
+                .put("provider_id", saved.settings.providerId)
+                .put("model", saved.settings.model)
+                .put("secret", encrypt(saved.settings.apiKey)))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("saved_connections_v1", encrypt(array.toString()))
+            .putString("active_connection_id", profile.id)
+            .apply()
+    }
+
+    fun activeConnectionId(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("active_connection_id", null) ?: ""
+
+    fun setActiveConnection(context: Context, profile: AiConnectionProfile) {
+        save(context, profile.settings)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("active_connection_id", profile.id).apply()
+    }
+
+    fun deleteConnection(context: Context, id: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val remaining = loadConnections(context).filterNot { it.id == id }
+        val array = JSONArray()
+        remaining.forEach { saved ->
+            array.put(JSONObject()
+                .put("id", saved.id).put("label", saved.label)
+                .put("provider_id", saved.settings.providerId)
+                .put("model", saved.settings.model)
+                .put("secret", encrypt(saved.settings.apiKey)))
+        }
+        val editor = prefs.edit().putString("saved_connections_v1", encrypt(array.toString()))
+        if (activeConnectionId(context) == id) {
+            editor.remove("active_connection_id")
+            if (remaining.isNotEmpty()) {
+                val next = remaining.first()
+                save(context, next.settings)
+                editor.putString("active_connection_id", next.id)
+            }
+        }
+        editor.apply()
     }
 
     fun clearKey(context: Context) {
