@@ -352,7 +352,6 @@ fun ProfileScreen(modifier: Modifier) {
                         TextButton(onClick = {
                             if (model.isNotBlank() && apiKey.isNotBlank()) {
                                 AiProvider.save(context, AiProviderSettings(endpoint, model, apiKey, selectedProviderId))
-                                configured = true
                                 providerMessage = "Настройки сохранены."
                             } else providerMessage = "Вставь API-ключ и выбери модель."
                         }) { Text("Сохранить") }
