@@ -52,6 +52,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var showApiKey by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf("") }
     var usageStats by remember { mutableStateOf(AiProvider.loadUsage(context)) }
+    var allowHealthContext by remember { mutableStateOf(HealthMemoryStore.allowAiContext(context)) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
@@ -95,7 +96,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         busy = true
         val contextPack = AiMemory.prepare(context, messages.toList())
         AiProvider.saveConversation(context, messages)
-        AiProvider.send(context, settings, contextPack.recentMessages, contextPack.summary) { result ->
+        AiProvider.send(context, settings, contextPack.recentMessages, contextPack.summary, contextPack.healthContext) { result ->
             result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages); usageStats = AiProvider.loadUsage(context) }
                 .onFailure { error = it.message ?: "Не удалось получить ответ." }
             busy = false
@@ -344,6 +345,22 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     if (manualModel == item) Text("✓", color = VitalColors.mint)
                                 }
                             }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().clickable {
+                        allowHealthContext = !allowHealthContext
+                        HealthMemoryStore.setAllowAiContext(context, allowHealthContext)
+                    }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(
+                            checked = allowHealthContext,
+                            onCheckedChange = {
+                                allowHealthContext = it
+                                HealthMemoryStore.setAllowAiContext(context, it)
+                            }
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Разрешить использовать проверенные записи здоровья", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                            Text("Только подтверждённые записи будут отправляться выбранному AI-провайдеру вместе с вопросом. По умолчанию выключено.", color = VitalColors.textMuted, fontSize = 10.sp)
                         }
                     }
                     if (settingsMessage.isNotBlank()) {
