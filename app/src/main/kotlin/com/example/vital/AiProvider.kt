@@ -49,6 +49,11 @@ data class AiFunctionCall(
     val arguments: Map<String, String>
 )
 
+data class AiProviderReply(
+    val text: String,
+    val pendingAction: VitalPendingAction? = null
+)
+
 object AiProvider {
     private const val PREFS = "vital_ai_settings"
     private const val KEY_ALIAS = "vital_ai_master_key"
@@ -72,55 +77,77 @@ object AiProvider {
      * Completions tools parameter. Actual support is model-dependent; callers
      * must retain a fallback to ordinary chat completions.
      */
-    fun functionToolDefinitions(includeCreate: Boolean = true): JSONArray {
+    fun functionToolDefinitions(allowedTools: Set<String>): JSONArray {
         fun property(description: String, type: String = "string") =
             JSONObject().put("type", type).put("description", description)
-
-        val searchProperties = JSONObject()
-            .put("query", property("Ключевые слова для поиска личных записей"))
-            .put("limit", property("Максимум результатов от 1 до 100", "integer"))
-        val search = JSONObject()
-            .put("type", "function")
-            .put("function", JSONObject()
-                .put("name", "search_records")
-                .put("description", "Найти совпадающие записи в локальной библиотеке пользователя. Только чтение.")
-                .put("parameters", JSONObject()
-                    .put("type", "object")
-                    .put("properties", searchProperties)
-                    .put("required", JSONArray().put("query"))
+        fun function(name: String, description: String, properties: JSONObject, required: JSONArray) =
+            JSONObject().put("type", "function").put("function", JSONObject()
+                .put("name", name).put("description", description)
+                .put("parameters", JSONObject().put("type", "object")
+                    .put("properties", properties).put("required", required)
                     .put("additionalProperties", false)))
 
-        val writeProperties = JSONObject()
-            .put("title", property("Название записи"))
-            .put("category", property("Категория записи"))
-            .put("value", property("Значение, если известно"))
-            .put("unit", property("Единица измерения, если применимо"))
-            .put("date", property("Дата ISO YYYY-MM-DD или пустая строка"))
-            .put("notes", property("Подробности, известные из переписки"))
-        val create = JSONObject()
-            .put("type", "function")
-            .put("function", JSONObject()
-                .put("name", "create_record")
-                .put("description", "Подготовить черновик записи. Не сохранять без отдельного подтверждения пользователя.")
-                .put("parameters", JSONObject()
-                    .put("type", "object")
-                    .put("properties", writeProperties)
-                    .put("required", JSONArray().put("title").put("category").put("notes"))
-                    .put("additionalProperties", false)))
-        return JSONArray().put(search).also { if (includeCreate) it.put(create) }
+        val tools = JSONArray()
+        if ("search_records" in allowedTools) {
+            val properties = JSONObject()
+                .put("query", property("Ключевые слова для поиска записей в локальной библиотеке"))
+                .put("limit", property("Максимум результатов от 1 до 100", "integer"))
+            tools.put(function(
+                "search_records",
+                "Найти совпадающие записи в локальной библиотеке пользователя. Только чтение.",
+                properties, JSONArray().put("query")
+            ))
+        }
+        if ("create_record" in allowedTools) {
+            val properties = JSONObject()
+                .put("title", property("Название новой записи"))
+                .put("category", property("Категория записи"))
+                .put("value", property("Значение, если известно"))
+                .put("unit", property("Единица измерения, если применимо"))
+                .put("date", property("Дата ISO YYYY-MM-DD или пустая строка"))
+                .put("notes", property("Подробности, известные из переписки"))
+            tools.put(function(
+                "create_record",
+                "Подготовить черновик новой записи. Ничего не сохранять без подтверждения пользователя.",
+                properties, JSONArray().put("title").put("category").put("notes")
+            ))
+        }
+        if ("update_record" in allowedTools) {
+            val properties = JSONObject()
+                .put("record_id", property("Точный ID найденной записи"))
+                .put("title", property("Новое название, если меняется"))
+                .put("category", property("Новая категория, если меняется"))
+                .put("value", property("Новое значение, если меняется"))
+                .put("unit", property("Новая единица, если меняется"))
+                .put("date", property("Новая дата ISO YYYY-MM-DD, если меняется"))
+                .put("notes", property("Новый текст заметки, если меняется"))
+            tools.put(function(
+                "update_record",
+                "Подготовить изменение существующей записи. Требует явного подтверждения.",
+                properties, JSONArray().put("record_id")
+            ))
+        }
+        if ("delete_record" in allowedTools) {
+            val properties = JSONObject()
+                .put("record_id", property("Точный ID записи, найденной локальным поиском"))
+            tools.put(function(
+                "delete_record",
+                "Подготовить удаление одной найденной записи. Не удалять до отдельного подтверждения пользователя.",
+                properties, JSONArray().put("record_id")
+            ))
+        }
+        return tools
     }
 
-    /**
-     * Parses provider-native tool_calls into a strict local representation.
-     * Unknown tools, malformed JSON, non-string values and extra fields are rejected.
-     */
     fun parseFunctionCalls(message: JSONObject): Result<List<AiFunctionCall>> = runCatching {
         val calls = message.optJSONArray("tool_calls")
             ?: return@runCatching emptyList()
         require(calls.length() in 1..4) { "Модель вернула недопустимое количество вызовов инструментов." }
         val allowed = mapOf(
             "search_records" to setOf("query", "limit"),
-            "create_record" to setOf("title", "category", "value", "unit", "date", "notes")
+            "create_record" to setOf("title", "category", "value", "unit", "date", "notes"),
+            "update_record" to setOf("record_id", "title", "category", "value", "unit", "date", "notes"),
+            "delete_record" to setOf("record_id")
         )
         (0 until calls.length()).map { index ->
             val call = calls.optJSONObject(index)
@@ -152,10 +179,15 @@ object AiProvider {
             if (name == "search_records") {
                 require(!args["query"].isNullOrBlank()) { "Для поиска нужен непустой query." }
                 require((args["limit"]?.toIntOrNull() ?: 20) in 1..100) { "Лимит поиска должен быть от 1 до 100." }
-            } else {
+            } else if (name == "create_record") {
                 require(args["title"].orEmpty().isNotBlank()) { "Для черновика нужно название." }
                 require(args["category"].orEmpty().isNotBlank()) { "Для черновика нужна категория." }
                 require(args["notes"].orEmpty().isNotBlank()) { "Для черновика нужны подробности." }
+            } else {
+                require(args["record_id"].orEmpty().isNotBlank()) { "Для действия нужен ID записи." }
+                if (name == "update_record") {
+                    require(args.keys.any { it != "record_id" }) { "Не указаны изменения записи." }
+                }
             }
             AiFunctionCall(id, name, args)
         }
