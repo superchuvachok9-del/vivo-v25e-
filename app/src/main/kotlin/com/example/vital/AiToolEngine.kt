@@ -21,7 +21,8 @@ data class VitalPendingAction(
     val name: String,
     val recordId: String,
     val record: HealthRecord,
-    val summary: String
+    val summary: String,
+    val originalRecord: HealthRecord? = null
 )
 
 data class VitalActionResult(
@@ -134,6 +135,7 @@ object AiToolEngine {
         val actionRecord: HealthRecord
         val recordId: String
         val summary: String
+        var originalRecord: HealthRecord? = null
         when (name) {
             "create_record" -> {
                 val title = arguments["title"].orEmpty().trim()
@@ -166,6 +168,7 @@ object AiToolEngine {
                 require(recordId.isNotBlank()) { "Для изменения нужно указать ID записи." }
                 val current = records.firstOrNull { it.id == recordId }
                     ?: throw IllegalArgumentException("Запись для изменения не найдена.")
+                originalRecord = current
                 val date = arguments["date"]?.trim() ?: current.date
                 if (date.isNotBlank()) LocalDate.parse(date)
                 actionRecord = current.copy(
@@ -188,6 +191,7 @@ object AiToolEngine {
                 require(recordId.isNotBlank()) { "Для удаления нужно указать ID записи." }
                 actionRecord = records.firstOrNull { it.id == recordId }
                     ?: throw IllegalArgumentException("Запись для удаления не найдена.")
+                originalRecord = actionRecord
                 summary = "Удалить запись «${actionRecord.title}»."
             }
             else -> throw IllegalArgumentException("Действие $name пока не поддерживается.")
@@ -198,7 +202,8 @@ object AiToolEngine {
             name = name,
             recordId = recordId,
             record = actionRecord,
-            summary = summary
+            summary = summary,
+            originalRecord = originalRecord
         )
         val json = JSONObject()
             .put("id", pending.id)
@@ -206,6 +211,9 @@ object AiToolEngine {
             .put("record_id", pending.recordId)
             .put("summary", pending.summary)
             .put("record", recordToJson(pending.record))
+        if (pending.originalRecord != null) {
+            json.put("original_record", recordToJson(pending.originalRecord))
+        }
         val encrypted = AiProvider.encryptLocalResult(json.toString()).getOrElse {
             throw IllegalStateException("Не удалось зашифровать ожидающее действие.", it)
         }
@@ -226,7 +234,8 @@ object AiToolEngine {
             name = json.optString("name"),
             recordId = json.optString("record_id"),
             record = recordFromJson(json.getJSONObject("record")),
-            summary = json.optString("summary")
+            summary = json.optString("summary"),
+            originalRecord = json.optJSONObject("original_record")?.let(::recordFromJson)
         ).also {
             require(it.id.isNotBlank() && it.recordId.isNotBlank() &&
                 it.name in setOf("create_record", "update_record", "delete_record")) {
@@ -245,12 +254,23 @@ object AiToolEngine {
             ?: return Result.failure(IllegalStateException("Нет ожидающего действия."))
         val applied: Result<HealthRecord?> = when (pending.name) {
             "create_record" -> HealthMemoryStore.save(context, pending.record).map { pending.record }
-            "update_record" -> updateRecord(context, pending.recordId, pending.record).map { it }
+            "update_record" -> {
+                val records = HealthMemoryStore.loadResult(context)
+                    .getOrElse { return Result.failure(it) }
+                val current = records.firstOrNull { it.id == pending.recordId }
+                    ?: return Result.failure(IllegalStateException("Запись уже отсутствует. Подготовь действие заново."))
+                if (pending.originalRecord != null && current != pending.originalRecord) {
+                    Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и подготовь изменение заново."))
+                } else updateRecord(context, pending.recordId, pending.record).map { it }
+            }
             "delete_record" -> {
                 val records = HealthMemoryStore.loadResult(context)
                     .getOrElse { return Result.failure(it) }
-                if (records.none { it.id == pending.recordId }) Result.success(null)
-                else deleteRecord(context, pending.recordId).map { null }
+                val current = records.firstOrNull { it.id == pending.recordId }
+                if (current == null) Result.success(null)
+                else if (pending.originalRecord != null && current != pending.originalRecord) {
+                    Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и проверь цель удаления заново."))
+                } else deleteRecord(context, pending.recordId).map { null }
             }
             else -> Result.failure(IllegalArgumentException("Неизвестное ожидающее действие."))
         }
