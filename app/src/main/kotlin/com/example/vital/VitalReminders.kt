@@ -98,8 +98,21 @@ object ReminderScheduler {
     }
 
     fun scheduleAll(context: Context) {
+        val now = System.currentTimeMillis()
         ReminderStore.loadResult(context).getOrNull()?.forEach { reminder ->
-            if (reminder.triggerAtMillis > System.currentTimeMillis()) schedule(context, reminder)
+            when {
+                reminder.triggerAtMillis > now -> schedule(context, reminder)
+                reminder.repeatDaily -> {
+                    val calendar = Calendar.getInstance().apply {
+                        timeInMillis = reminder.triggerAtMillis
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                    while (calendar.timeInMillis <= now) calendar.add(Calendar.DAY_OF_YEAR, 1)
+                    val next = reminder.copy(triggerAtMillis = calendar.timeInMillis)
+                    ReminderStore.save(context, next).onSuccess { schedule(context, next) }
+                }
+                else -> ReminderStore.delete(context, reminder.id)
+            }
         }
     }
 
