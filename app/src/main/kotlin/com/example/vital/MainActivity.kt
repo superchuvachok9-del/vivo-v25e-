@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
 private fun VitalApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var question by remember { mutableStateOf("") }
+    var requestedCategory by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = VitalColors.background,
@@ -58,10 +59,10 @@ private fun VitalApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 1 }, { selectedTab = 3 }, { selectedTab = 4 })
+            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 1 }, { category -> requestedCategory = category; selectedTab = 3 }, { selectedTab = 4 })
             1 -> AiScreen(Modifier.padding(padding), question, { question = it })
             2 -> HealthScreen(Modifier.padding(padding), { selectedTab = 3 })
-            3 -> DataScreen(Modifier.padding(padding))
+            3 -> DataScreen(Modifier.padding(padding), requestedCategory) { requestedCategory = null }
             else -> ProfileScreen(Modifier.padding(padding))
         }
     }
