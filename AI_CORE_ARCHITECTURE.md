@@ -9,7 +9,8 @@ references, not runtime dependencies.
 
 - `AiToolEngine` is the local action boundary for personal-record operations.
 - `create_record` drafts are encrypted before confirmation and are written only after an
-  explicit user confirmation.
+  explicit user confirmation. A direct, unambiguous save command is staged and committed
+  through the same tool-engine path.
 - The pending draft survives process/application restarts. A failed restore is surfaced in
   the chat notice instead of being silently treated as no pending draft.
 - Confirmed writes use the record's stable ID, so retrying the same confirmation replaces
@@ -27,7 +28,9 @@ references, not runtime dependencies.
 
 ## Safety invariants
 
-1. Chat statements are not automatically written to personal memory.
+1. Chat statements are not automatically written to personal memory. The local command
+   interpreter now returns no save action at all unless it detects an explicit save verb;
+   ordinary measurements and wellbeing statements remain conversation-only.
 2. Cloud consent and consent to save a record are separate decisions.
 3. The model may suggest an action; Kotlin code validates and executes it.
 4. Deletion and edits must be explicit, targeted, and confirmed by the user.
