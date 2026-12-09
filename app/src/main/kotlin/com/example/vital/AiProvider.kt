@@ -175,7 +175,11 @@ object AiProvider {
                 .put("model", saved.settings.model)
                 .put("secret", encrypt(saved.settings.apiKey)))
         }
-        prefs.edit().putString("saved_connections_v1", encrypt(array.toString())).apply()
+        prefs.edit()
+            .putString("saved_connections_v1", encrypt(array.toString()))
+            .remove("external_ai_consent_v2_$providerId")
+            .remove("allow_ai_context_v2_$providerId")
+            .apply()
         if (load(context).providerId == providerId) {
             if (remaining.isNotEmpty()) {
                 setActiveConnection(context, remaining.first())
