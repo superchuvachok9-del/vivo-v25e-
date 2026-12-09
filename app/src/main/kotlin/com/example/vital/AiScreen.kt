@@ -170,27 +170,30 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             return
         }
 
-        val searchMatch = Regex("(?iu)^(?:найди|покажи|поиск|отыщи)\\s+(?:мои\\s+)?(?:записи|заметки|данные)(?:\\s+(?:о|про|по)\\s+(.+))?$").find(text)
-        if (searchMatch != null) {
+        val searchQuery = AiToolEngine.detectSearchQuery(text)
+        if (searchQuery != null) {
             messages.add(AiChatMessage("user", text))
-            val query = searchMatch.groupValues.getOrNull(1).orEmpty()
-            AiToolEngine.searchRecords(context, query).onSuccess { found ->
+            AiToolEngine.executeReadOnly(
+                context,
+                "search_records",
+                mapOf("query" to searchQuery, "limit" to "20")
+            ).onSuccess { found ->
                 val response = if (found.isEmpty()) {
                     "В локальных записях ничего не найдено."
                 } else buildString {
-                    append("Нашёл в твоих локальных записях: ").append(found.size).append("\n\n")
+                    append("Нашёл в твоих локальных записях: ").append(found.size).append("\\n\\n")
                     found.forEachIndexed { index, record ->
-                        append(index + 1).append(". **").append(record.title).append("**\n")
+                        append(index + 1).append(". **").append(record.title).append("**\\n")
                         append(record.category)
                         if (record.value.isNotBlank()) append(" · ").append(record.value).append(" ").append(record.unit)
                         if (record.date.isNotBlank()) append(" · ").append(record.date)
-                        if (record.notes.isNotBlank()) append("\n").append(record.notes.take(260))
-                        append("\n\n")
+                        if (record.notes.isNotBlank()) append("\\n").append(record.notes.take(260))
+                        append("\\n\\n")
                     }
                 }
                 messages.add(AiChatMessage("assistant", response.trim()))
             }.onFailure {
-                messages.add(AiChatMessage("assistant", "Не удалось прочитать локальные записи: ${it.message ?: "ошибка архива"}. Данные не изменены."))
+                messages.add(AiChatMessage("assistant", "Не удалось выполнить инструмент search_records: ${it.message ?: "ошибка локального архива"}. Данные не изменены."))
             }
             AiProvider.saveConversation(context, messages)
             onQuestionChange("")
