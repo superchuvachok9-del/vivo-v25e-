@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,7 +38,7 @@ private fun VitalApp() {
         containerColor = VitalColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            NavigationBar(containerColor = VitalColors.navigation) {
+            NavigationBar(containerColor = VitalColors.navigation, tonalElevation = 0.dp) {
                 VitalTabs.items.forEachIndexed { index, item ->
                     NavigationBarItem(
                         selected = selectedTab == index,
