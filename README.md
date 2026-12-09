@@ -43,6 +43,7 @@ Implemented:
 - Structured local health records with category, title, value, unit, date, notes/source and user verification flag.
 - Health records can be edited or deleted without creating duplicate entries.
 - Category-aware entry forms for lab results, medication/supplements, measurements, wellbeing, nutrition and free notes.
+- Dashboard category shortcuts open the matching entry form directly.
 - Category filters in the personal health library.
 - Health overview uses actual entered measurements; numeric trends are plotted only when at least two records share the same measurement title and unit. Non-numeric values such as blood pressure fractions are not misrepresented as a single numeric series.
 - Home dashboard counts and latest-record summary are based on the user's actual saved records, not sample statistics.
