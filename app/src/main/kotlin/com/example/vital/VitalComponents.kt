@@ -181,12 +181,13 @@ fun BrandHeader(onProfile: () -> Unit) {
 }
 
 @Composable
-fun AiOrb(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 104.dp) {
-    Canvas(modifier.size(size)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(Brush.radialGradient(listOf(VitalColors.violet.copy(alpha = .38f), VitalColors.turquoise.copy(alpha = .12f), androidx.compose.ui.graphics.Color.Transparent), center, size.minDimension / 2f))
-        drawCircle(Brush.linearGradient(listOf(VitalColors.violet, VitalColors.turquoise)), radius = size.minDimension * .19f, center = center)
-        drawCircle(VitalColors.textPrimary.copy(alpha = .8f), radius = size.minDimension * .055f, center = center)
+fun AiOrb(modifier: Modifier = Modifier, orbSize: androidx.compose.ui.unit.Dp = 104.dp) {
+    Canvas(modifier.size(orbSize)) {
+        val canvasSize = this.size
+        val center = Offset(canvasSize.width / 2f, canvasSize.height / 2f)
+        drawCircle(Brush.radialGradient(listOf(VitalColors.violet.copy(alpha = .38f), VitalColors.turquoise.copy(alpha = .12f), androidx.compose.ui.graphics.Color.Transparent), center, canvasSize.minDimension / 2f))
+        drawCircle(Brush.linearGradient(listOf(VitalColors.violet, VitalColors.turquoise)), radius = canvasSize.minDimension * .19f, center = center)
+        drawCircle(VitalColors.textPrimary.copy(alpha = .8f), radius = canvasSize.minDimension * .055f, center = center)
     }
 }
 
