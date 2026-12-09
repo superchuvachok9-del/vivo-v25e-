@@ -30,11 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import java.util.UUID
 
 @Composable
 fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) -> Unit) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val messages = remember { mutableStateListOf<AiChatMessage>().apply { addAll(AiProvider.loadConversation(context)) } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -283,6 +286,25 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 fontSize = 19.sp,
                 fontWeight = FontWeight.SemiBold
             )
+            if (messages.isNotEmpty()) {
+                Box(
+                    Modifier.size(40.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(VitalColors.surface)
+                        .border(1.dp, VitalColors.border, RoundedCornerShape(13.dp))
+                        .clickable {
+                            val transcript = messages.joinToString("\n\n") { message ->
+                                (if (message.role == "user") "Ты" else "VITAL") + ":\n" + message.content
+                            }
+                            clipboard.setText(AnnotatedString(transcript))
+                            notice = "Вся переписка скопирована."
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("⧉", color = VitalColors.mint, fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             Box(
                 Modifier.size(40.dp)
                     .clip(RoundedCornerShape(13.dp))
@@ -371,7 +393,19 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             AiOrb(Modifier.padding(top = 2.dp), orbSize = 29.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("VITAL", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("VITAL", modifier = Modifier.weight(1f), color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(
+                                        "Копировать",
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                            clipboard.setText(AnnotatedString(message.content))
+                                            notice = "Ответ VITAL скопирован."
+                                        }.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        color = VitalColors.mint,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                                 Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
                             }
                         }
