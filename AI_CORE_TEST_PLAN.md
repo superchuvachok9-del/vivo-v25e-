@@ -44,8 +44,10 @@ and installing a debug build.
       proceeds without treating it as an empty assistant response.
 - [ ] Return multiple search calls. Expected: each result uses its matching tool_call_id.
 - [ ] Return malformed or unknown tool calls. Expected: fail closed; no local mutation.
-- [ ] Ask the model to create, update, or delete a record. Expected: write tools are not
-      present in the live request schema and no write occurs.
+- [ ] Ask the model to create, update, or delete a record without an explicit request.
+      Expected: write tools are absent from the live request schema.
+- [ ] Ask explicitly to create, update, or delete a record. Expected: only the relevant tool
+      is exposed; it stages an encrypted proposal and does not mutate the archive before yes.
 - [ ] Attempt more than two tool rounds. Expected: bounded rejection.
 - [ ] Configure a provider/model that rejects tools parameters. Expected: one retry without
       tools, then ordinary chat completion.
