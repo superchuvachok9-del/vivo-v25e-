@@ -644,6 +644,10 @@ object AiProvider {
                             break
                         }
                         if (toolRounds >= 2) {
+                            if (pendingAction != null) {
+                                finalReason = "action_followup_error"
+                                break
+                            }
                             throw IllegalStateException("Модель превысила лимит последовательных вызовов инструментов.")
                         }
                         val parsedCalls = parseFunctionCalls(message)
