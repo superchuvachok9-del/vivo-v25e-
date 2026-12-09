@@ -20,7 +20,6 @@ data class HealthRecord(
 object HealthMemoryStore {
     private const val PREFS = "vital_health_memory"
     private const val RECORDS_KEY = "records_v1"
-    private const val AI_CONTEXT_KEY = "allow_ai_context_v1"
 
     fun load(context: Context): List<HealthRecord> {
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -82,15 +81,16 @@ object HealthMemoryStore {
             .put("records", records)
             .toString(2)
     }
-    fun allowAiContext(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(AI_CONTEXT_KEY, false)
+    fun allowAiContext(context: Context, providerId: String = AiProvider.load(context).providerId): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("allow_ai_context_v2_$providerId", false)
 
-    fun setAllowAiContext(context: Context, allowed: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(AI_CONTEXT_KEY, allowed).apply()
+    fun setAllowAiContext(context: Context, allowed: Boolean, providerId: String = AiProvider.load(context).providerId) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("allow_ai_context_v2_$providerId", allowed).apply()
     }
 
-    fun aiContext(context: Context, maxChars: Int = 3500): String {
-        if (!allowAiContext(context)) return ""
+    fun aiContext(context: Context, maxChars: Int = 3500, providerId: String = AiProvider.load(context).providerId): String {
+        if (!allowAiContext(context, providerId)) return ""
         val verified = load(context).filter { it.verified }
         if (verified.isEmpty()) return ""
         val out = StringBuilder("ПОДТВЕРЖДЁННЫЕ ПОЛЬЗОВАТЕЛЕМ ЗАПИСИ ИЗ ЛОКАЛЬНОЙ HEALTH MEMORY. Это введённые пользователем сведения, не независимая медицинская проверка. Учитывай дату, единицы и источник; не делай выводов о причинности:")
