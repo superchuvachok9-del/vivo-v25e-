@@ -161,13 +161,13 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     result.onSuccess { record ->
                         pendingHealthSave = record
                         val draft = buildString {
-                            append("Подготовил структурированную запись по нашей переписке. Проверь, всё ли верно.\\n\\n")
-                            append("**").append(record.title).append("**\\n")
-                            append("Категория: ").append(record.category).append("\\n")
-                            if (record.value.isNotBlank()) append("Значение: ").append(record.value).append(" ").append(record.unit).append("\\n")
-                            if (record.date.isNotBlank()) append("Дата: ").append(record.date).append("\\n")
-                            append("\\n").append(record.notes)
-                            append("\\n\\nСохранить в разделе «Данные»? Ответь «да» или «нет».")
+                            append("Подготовил структурированную запись по нашей переписке. Проверь, всё ли верно.\n\n")
+                            append("**").append(record.title).append("**\n")
+                            append("Категория: ").append(record.category).append("\n")
+                            if (record.value.isNotBlank()) append("Значение: ").append(record.value).append(" ").append(record.unit).append("\n")
+                            if (record.date.isNotBlank()) append("Дата: ").append(record.date).append("\n")
+                            append("\n").append(record.notes)
+                            append("\n\nСохранить в разделе «Данные»? Ответь «да» или «нет».")
                         }
                         messages.add(AiChatMessage("assistant", draft))
                         notice = "Черновик готов. Данные ещё не сохранены."
