@@ -711,25 +711,28 @@ object AiProvider {
                                 )
                                 }
                                 "create_record", "update_record", "delete_record" -> {
-                                    if (call.name != "create_record") {
-                                        require(observedRecordIds.size == 1) {
+                                    val targetValidationError = if (call.name == "create_record") null else when {
+                                        observedRecordIds.size != 1 ->
                                             "Поиск вернул несколько записей или не нашёл ни одной. Уточни название записи, прежде чем менять или удалять её."
-                                        }
-                                        require(call.arguments["record_id"].orEmpty() in observedRecordIds) {
+                                        call.arguments["record_id"].orEmpty() !in observedRecordIds ->
                                             "Перед изменением или удалением найди запись в текущем запросе и используй её точный ID."
-                                        }
+                                        else -> null
                                     }
-                                    val stagedResult = AiToolEngine.stageModelAction(
-                                        context, call.name, call.arguments
-                                    )
-                                    stagedResult.fold(
-                                        onSuccess = { pendingAction = it },
-                                        onFailure = { }
-                                    )
-                                    stagedResult.fold(
-                                        onSuccess = { "Действие подготовлено и сохранено как зашифрованный черновик. Архив пока не изменён. Требуется явное подтверждение пользователя. Сводка: ${it.summary}" },
-                                        onFailure = { "Действие не подготовлено: ${it.message ?: "ошибка проверки или локального хранилища"}. Никакие записи не изменены." }
-                                    )
+                                    if (targetValidationError != null) {
+                                        targetValidationError
+                                    } else {
+                                        val stagedResult = AiToolEngine.stageModelAction(
+                                            context, call.name, call.arguments
+                                        )
+                                        stagedResult.fold(
+                                            onSuccess = { pendingAction = it },
+                                            onFailure = { }
+                                        )
+                                        stagedResult.fold(
+                                            onSuccess = { "Действие подготовлено и сохранено как зашифрованный черновик. Архив пока не изменён. Требуется явное подтверждение пользователя. Сводка: ${it.summary}" },
+                                            onFailure = { "Действие не подготовлено: ${it.message ?: "ошибка проверки или локального хранилища"}. Никакие записи не изменены." }
+                                        )
+                                    }
                                 }
                                 else -> throw IllegalArgumentException("Инструмент не разрешён.")
                             }
