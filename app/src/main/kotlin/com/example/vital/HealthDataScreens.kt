@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,8 +200,8 @@ fun DataScreen(modifier: Modifier) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Все", "Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое").forEach { category ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(listOf("Все", "Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Заметка о самочувствии", "Питание", "Другое")) { category ->
                     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (selectedCategoryFilter == category) VitalColors.mint else VitalColors.surface)
                         .clickable { selectedCategoryFilter = category }.padding(horizontal = 11.dp, vertical = 8.dp)) {
                         Text(category, color = if (selectedCategoryFilter == category) Color.White else VitalColors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
@@ -336,7 +337,7 @@ fun DataScreen(modifier: Modifier) {
                     }
                 }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
             },
-            dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = ""; recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
+            dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
     }
 }
