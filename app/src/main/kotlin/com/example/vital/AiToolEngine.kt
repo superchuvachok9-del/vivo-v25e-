@@ -91,6 +91,16 @@ object AiToolEngine {
             .remove(PENDING_KEY).commit()
     }
 
+    /** Direct save invoked by an explicit user action in the library UI. */
+    fun saveRecord(context: Context, record: HealthRecord): Result<HealthRecord> {
+        if (record.title.isBlank()) return Result.failure(IllegalArgumentException("У записи должно быть название."))
+        if (record.category.isBlank()) return Result.failure(IllegalArgumentException("У записи должна быть категория."))
+        if (record.date.isNotBlank() && runCatching { LocalDate.parse(record.date) }.isFailure) {
+            return Result.failure(IllegalArgumentException("Дата должна быть в формате ГГГГ-ММ-ДД."))
+        }
+        return HealthMemoryStore.save(context, record).map { record }
+    }
+
     /** Read-only search. Returns only matching local records. */
     fun searchRecords(context: Context, query: String, limit: Int = 20): Result<List<HealthRecord>> =
         HealthMemoryStore.loadResult(context).map { records ->
@@ -136,9 +146,14 @@ object AiToolEngine {
             ?: return Result.failure(IllegalArgumentException("Запись не найдена."))
         val safe = updated.copy(
             id = existing.id,
-            source = if (updated.source.isBlank()) existing.source else updated.source,
-            verified = existing.verified
+            source = if (updated.source.isBlank()) existing.source else updated.source
         )
+        if (safe.title.isBlank() || safe.category.isBlank()) {
+            return Result.failure(IllegalArgumentException("У записи должны быть название и категория."))
+        }
+        if (safe.date.isNotBlank() && runCatching { LocalDate.parse(safe.date) }.isFailure) {
+            return Result.failure(IllegalArgumentException("Дата должна быть в формате ГГГГ-ММ-ДД."))
+        }
         return HealthMemoryStore.save(context, safe).map { safe }
     }
 
