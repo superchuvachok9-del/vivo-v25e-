@@ -256,9 +256,13 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             messages.add(AiChatMessage("user", text))
             onQuestionChange("")
             if (detected.explicitSave) {
-                HealthMemoryStore.save(context, detected.record)
-                    .onSuccess {
-                        messages.add(AiChatMessage("assistant", "Записал в раздел «Данные»: ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Запись сохранена как непроверенная; её можно открыть, исправить или удалить."))
+                AiToolEngine.stageRecord(context, detected.record)
+                    .fold(
+                        onSuccess = { AiToolEngine.confirmPending(context) },
+                        onFailure = { Result.failure(it) }
+                    )
+                    .onSuccess { saved ->
+                        messages.add(AiChatMessage("assistant", "Записал в раздел «Данные»: ${saved.title}${if (saved.value.isNotBlank()) " — ${saved.value} ${saved.unit}" else ""}. Запись сохранена как непроверенная; её можно открыть, исправить или удалить."))
                         notice = "Информация сохранена локально по твоей команде."
                     }
                     .onFailure {
