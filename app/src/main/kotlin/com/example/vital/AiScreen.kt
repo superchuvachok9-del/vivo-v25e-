@@ -227,17 +227,19 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     result.onSuccess { record ->
                         showDraft(record, " по анализу переписки")
                     }.onFailure { failure ->
-                        // Never block a user-requested note solely because a provider
-                        // cannot return the requested JSON. Keep a local reviewable draft.
-                        showDraft(detected.record, " локально: AI-разбор не удался")
+                        // A transcript dump is not a valid structured note. Ask for
+                        // clarification instead of staging unrelated chat content.
                         messages.add(AiChatMessage("assistant",
-                            "Не удалось получить структурированный разбор от модели: ${failure.message ?: "ошибка формата ответа"}. Я подготовил локальный черновик из доступной переписки. Проверь его и при необходимости исправь перед сохранением."))
+                            "Не удалось надёжно разобрать переписку: ${failure.message ?: "модель вернула неподходящий формат"}. Я ничего не сохранил. Уточни, пожалуйста, что именно нужно записать и какие детали важны."))
                         AiProvider.saveConversation(context, messages)
                     }
                 }
             } else {
-                // Local fallback does not transmit chat data to a provider.
-                showDraft(detected.record, " локально")
+                // Do not turn an entire conversation into a misleading record.
+                // Local-only operation remains private; ask the user to state the item.
+                messages.add(AiChatMessage("assistant",
+                    "Я понял, что ты хочешь сохранить информацию из переписки, но сейчас не могу безопасно определить её содержание без AI-разбора. Ничего не отправлял и не сохранял. Напиши, что именно записать, одним сообщением, либо включи облачный анализ в настройках AI."))
+                AiProvider.saveConversation(context, messages)
             }
             return
         }
