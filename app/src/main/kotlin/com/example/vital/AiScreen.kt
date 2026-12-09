@@ -56,7 +56,20 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var settingsMessage by remember { mutableStateOf("") }
     var usageStats by remember { mutableStateOf(AiProvider.loadUsage(context)) }
     var allowHealthContext by remember { mutableStateOf(HealthMemoryStore.allowAiContext(context)) }
-    var savedConnections by remember { mutableStateOf(AiProvider.loadConnections(context)) }
+    var savedConnections by remember {
+        mutableStateOf(AiProvider.loadConnections(context).ifEmpty {
+            val current = AiProvider.load(context)
+            if (current.apiKey.isNotBlank() && current.model.isNotBlank()) {
+                val legacy = AiConnectionProfile(
+                    UUID.randomUUID().toString(),
+                    "${AiProvider.providers.firstOrNull { it.id == current.providerId }?.name ?: "AI"} · ${current.model}",
+                    current
+                )
+                AiProvider.saveConnection(context, legacy)
+                listOf(legacy)
+            } else emptyList()
+        })
+    }
     var showSavedConnections by remember { mutableStateOf(false) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
