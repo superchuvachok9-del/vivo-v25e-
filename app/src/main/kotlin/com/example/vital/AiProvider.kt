@@ -18,10 +18,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 data class AiProviderSettings(
-    val endpoint: String = "https://api.openai.com/v1",
+    val endpoint: String = "https://openrouter.ai/api/v1",
     val model: String = "",
-    val apiKey: String = ""
+    val apiKey: String = "",
+    val providerId: String = "openrouter"
 )
+
+data class AiProviderOption(val id: String, val name: String, val endpoint: String)
+
+
 
 data class AiChatMessage(val role: String, val content: String)
 
@@ -30,18 +35,36 @@ object AiProvider {
     private const val KEY_ALIAS = "vital_ai_master_key"
     private val main = Handler(Looper.getMainLooper())
 
+    val providers = listOf(
+        AiProviderOption("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+        AiProviderOption("openai", "OpenAI", "https://api.openai.com/v1"),
+        AiProviderOption("deepseek", "DeepSeek", "https://api.deepseek.com"),
+        AiProviderOption("groq", "Groq", "https://api.groq.com/openai/v1"),
+        AiProviderOption("together", "Together AI", "https://api.together.xyz/v1"),
+        AiProviderOption("mistral", "Mistral AI", "https://api.mistral.ai/v1"),
+        AiProviderOption("cerebras", "Cerebras", "https://api.cerebras.ai/v1"),
+        AiProviderOption("fireworks", "Fireworks AI", "https://api.fireworks.ai/inference/v1")
+    )
+
+    fun endpointFor(providerId: String): String =
+        providers.firstOrNull { it.id == providerId }?.endpoint ?: providers.first().endpoint
+
     fun load(context: Context): AiProviderSettings {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val providerId = p.getString("provider_id", "openrouter") ?: "openrouter"
+        val endpoint = p.getString("endpoint", endpointFor(providerId)) ?: endpointFor(providerId)
         return AiProviderSettings(
-            endpoint = p.getString("endpoint", "https://api.openai.com/v1") ?: "https://api.openai.com/v1",
+            endpoint = endpoint,
             model = p.getString("model", "") ?: "",
-            apiKey = decrypt(p.getString("secret", null))
+            apiKey = decrypt(p.getString("secret", null)),
+            providerId = providerId
         )
     }
 
     fun save(context: Context, settings: AiProviderSettings) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         p.edit()
+            .putString("provider_id", settings.providerId)
             .putString("endpoint", settings.endpoint.trim().trimEnd('/'))
             .putString("model", settings.model.trim())
             .putString("secret", encrypt(settings.apiKey.trim()))
