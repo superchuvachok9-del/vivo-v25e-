@@ -646,12 +646,25 @@ object AiProvider {
                         if (toolRounds >= 2) {
                             throw IllegalStateException("Модель превысила лимит последовательных вызовов инструментов.")
                         }
-                        val calls = parseFunctionCalls(message).getOrElse { throw it }
-                        require(calls.all { it.name in allowedModelActions }) {
-                            "Модель запросила действие, которого пользователь не разрешал этим сообщением."
+                        val parsedCalls = parseFunctionCalls(message)
+                        if (parsedCalls.isFailure && pendingAction != null) {
+                            finalReason = "action_followup_error"
+                            break
                         }
-                        require(calls.count { it.name != "search_records" } <= 1) {
-                            "За один шаг можно подготовить только одно изменение данных."
+                        val calls = parsedCalls.getOrElse { throw it }
+                        if (!calls.all { it.name in allowedModelActions }) {
+                            if (pendingAction != null) {
+                                finalReason = "action_followup_error"
+                                break
+                            }
+                            throw IllegalArgumentException("Модель запросила действие, которого пользователь не разрешал этим сообщением.")
+                        }
+                        if (calls.count { it.name != "search_records" } > 1) {
+                            if (pendingAction != null) {
+                                finalReason = "action_followup_error"
+                                break
+                            }
+                            throw IllegalArgumentException("За один шаг можно подготовить только одно изменение данных.")
                         }
                         messages.put(JSONObject(message.toString()).put("role", "assistant"))
                         for (call in calls) {
@@ -704,6 +717,10 @@ object AiProvider {
                     }
 
                     if (textPart.isBlank() || textPart == "null") {
+                        if (pendingAction != null) {
+                            finalReason = "action_followup_error"
+                            break
+                        }
                         if (pass > 0) {
                             finalReason = "continuation_empty"
                             break
