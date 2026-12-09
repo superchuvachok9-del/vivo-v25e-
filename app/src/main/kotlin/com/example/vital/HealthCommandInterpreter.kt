@@ -23,6 +23,13 @@ object HealthCommandInterpreter {
         return record?.let { Detection(it, explicit) }
     }
 
+    fun pendingFromHistory(messages: List<AiChatMessage>): HealthRecord? {
+        val last = messages.lastOrNull() ?: return null
+        if (last.role != "assistant" || !last.content.contains("Хочешь, чтобы я сохранил", ignoreCase = true)) return null
+        val previousUser = messages.dropLast(1).lastOrNull { it.role == "user" } ?: return null
+        return detect(previousUser.content)?.takeIf { !it.explicitSave }?.record
+    }
+
     private fun parseKnownMetric(text: String): HealthRecord? {
         val normalized = text.lowercase()
         val date = LocalDate.now().toString()
@@ -53,7 +60,7 @@ object HealthCommandInterpreter {
         val pulse = match(Regex("(?:пульс)\\D{0,24}$number\\s*(уд/?мин|ударов(?: в минуту)?|bpm)?"))
         if (pulse != null) return record("Пульс", pulse.groupValues[1], "уд/мин")
 
-        val pressure = match(Regex("(?:давление|артериальное давление)\\D{0,24}([0-9]{2,3})\\s*[/\\\\-]\\s*([0-9]{2,3})"))
+        val pressure = match(Regex("(?:давление|артериальное давление)\\D{0,24}([0-9]{2,3})\\s*(?:/|-|на)\\s*([0-9]{2,3})"))
         if (pressure != null) return record("Артериальное давление", "${pressure.groupValues[1]}/${pressure.groupValues[2]}", "мм рт. ст.")
 
         val wellbeing = Regex("(?iu)(я\\s+(сегодня\\s+)?(плохо спал[а]?|не выспал(ся|ась)|устал[а]?|чувствую себя)|у меня\\s+(болит|тошнит|головокружение)|сегодня\\s+(болит|тошнит|чувствую себя))").containsMatchIn(normalized)
