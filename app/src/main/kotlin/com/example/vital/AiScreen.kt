@@ -163,13 +163,13 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             } else {
                 pendingHealthSave = detected.record
                 val draft = buildString {
-                    append("Подготовил структурированную запись для проверки.\\n\\n")
-                    append("**").append(detected.record.title).append("**\\n")
-                    append("Категория: ").append(detected.record.category).append("\\n")
-                    if (detected.record.value.isNotBlank()) append("Значение: ").append(detected.record.value).append(" ").append(detected.record.unit).append("\\n")
-                    append("Дата: ").append(detected.record.date).append("\\n\\n")
+                    append("Подготовил структурированную запись для проверки.\n\n")
+                    append("**").append(detected.record.title).append("**\n")
+                    append("Категория: ").append(detected.record.category).append("\n")
+                    if (detected.record.value.isNotBlank()) append("Значение: ").append(detected.record.value).append(" ").append(detected.record.unit).append("\n")
+                    append("Дата: ").append(detected.record.date).append("\n\n")
                     append(detected.record.notes)
-                    append("\\n\\nСохранить эту запись в разделе «Данные»? Ответь «да» или «нет».")
+                    append("\n\nСохранить эту запись в разделе «Данные»? Ответь «да» или «нет».")
                 }
                 messages.add(AiChatMessage("assistant", draft))
             }
