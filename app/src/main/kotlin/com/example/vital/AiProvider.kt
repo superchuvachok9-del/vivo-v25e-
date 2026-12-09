@@ -163,6 +163,29 @@ object AiProvider {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("secret").apply()
     }
 
+    fun deleteProviderConnections(context: Context, providerId: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val remaining = loadConnections(context).filterNot { it.settings.providerId == providerId }
+        val array = JSONArray()
+        remaining.forEach { saved ->
+            array.put(JSONObject()
+                .put("id", saved.id)
+                .put("label", saved.label)
+                .put("provider_id", saved.settings.providerId)
+                .put("model", saved.settings.model)
+                .put("secret", encrypt(saved.settings.apiKey)))
+        }
+        prefs.edit().putString("saved_connections_v1", encrypt(array.toString())).apply()
+        if (load(context).providerId == providerId) {
+            if (remaining.isNotEmpty()) {
+                setActiveConnection(context, remaining.first())
+            } else {
+                prefs.edit().remove("secret").remove("model").remove("provider_id")
+                    .remove("endpoint").remove("active_connection_id").apply()
+            }
+        }
+    }
+
     fun loadConversation(context: Context): List<AiChatMessage> {
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("conversation_v1", null) ?: return emptyList()
         val raw = decrypt(encrypted)
