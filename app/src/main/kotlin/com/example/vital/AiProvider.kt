@@ -429,8 +429,11 @@ object AiProvider {
         require(bytes.size > 12) { "Зашифрованные данные повреждены." }
         val iv = bytes.copyOfRange(0, 12)
         val encrypted = bytes.copyOfRange(12, bytes.size)
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw IllegalStateException("Ключ шифрования VITAL отсутствует. Новый ключ не создан, чтобы не затронуть старый архив.")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, existingKey, GCMParameterSpec(128, iv))
         String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
     }
 
