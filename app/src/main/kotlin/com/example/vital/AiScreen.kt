@@ -73,8 +73,10 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             Text("01  /  AI", color = Color.White.copy(alpha = .52f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("Понимать своё
-здоровье — проще.", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("Понимать своё", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
+                            Text("здоровье — проще.", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
+                        }
                         Text(
                             "Задавай вопросы, разбирайся в сложном и постепенно собирай целостную картину своего здоровья.",
                             color = Color.White.copy(alpha = .78f),
