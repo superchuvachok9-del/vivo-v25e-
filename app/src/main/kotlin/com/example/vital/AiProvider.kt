@@ -553,6 +553,7 @@ object AiProvider {
                 val allowedModelActions = AiToolEngine.requestedModelActions(latestQuestion)
                 var toolsEnabled = settings.providerId != "opencode" && allowedModelActions.isNotEmpty()
                 var pendingAction: VitalPendingAction? = null
+                val observedRecordIds = HashSet<String>()
                 var toolRounds = 0
                 var pass = 0
                 var finalReason = ""
@@ -681,6 +682,7 @@ object AiProvider {
                                     context, call.name, call.arguments
                                 ).fold(
                                     onSuccess = { records ->
+                                        records.forEach { observedRecordIds.add(it.id) }
                                         if (records.isEmpty()) "Локальных записей по запросу не найдено."
                                         else buildString {
                                             append("Найдено записей: ").append(records.size).append("\n")
@@ -700,6 +702,11 @@ object AiProvider {
                                     onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
                                 )
                                 "create_record", "update_record", "delete_record" -> {
+                                    if (call.name != "create_record") {
+                                        require(call.arguments["record_id"] in observedRecordIds) {
+                                            "Перед изменением или удалением найди запись в текущем запросе и используй её точный ID."
+                                        }
+                                    }
                                     val stagedResult = AiToolEngine.stageModelAction(
                                         context, call.name, call.arguments
                                     )
