@@ -467,7 +467,7 @@ fun ProfileScreen(modifier: Modifier) {
             containerColor = VitalColors.surface,
             title = { Text("AI-провайдер", color = VitalColors.textPrimary) },
             text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Выбери сервис, вставь ключ — адрес подключения VITAL настроит автоматически.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     Text("AI-ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                     Box {
@@ -551,7 +551,7 @@ fun ProfileScreen(modifier: Modifier) {
                             }
                         }
                     }
-                    if (providerMessage.isNotBlank()) Text(providerMessage, color = if (providerMessage.contains("сохранены")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
+                    if (providerMessage.isNotBlank()) Text(providerMessage, color = if (providerMessage.contains("сохранено") || providerMessage.contains("удалены")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
                     Text("Ключ шифруется Android Keystore и хранится локально. Запросы отправляются напрямую выбранному сервису. Не вставляй ключи в публичные репозитории.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             },
