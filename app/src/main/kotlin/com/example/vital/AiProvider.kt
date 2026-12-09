@@ -206,13 +206,20 @@ object AiProvider {
     }
 
     fun saveConversation(context: Context, messages: List<AiChatMessage>) {
-        val array = JSONArray()
-        messages.takeLast(300).forEach { message ->
-            if (message.role == "user" || message.role == "assistant") {
-                array.put(JSONObject().put("role", message.role).put("content", message.content))
-            }
+        val valid = messages.filter { it.role == "user" || it.role == "assistant" }
+        val droppedCount = (valid.size - 300).coerceAtLeast(0)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (droppedCount > 0) {
+            val summarizedCount = prefs.getInt("conversation_summarized_count_v1", 0)
+            prefs.edit()
+                .putInt("conversation_summarized_count_v1", (summarizedCount - droppedCount).coerceAtLeast(0))
+                .apply()
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("conversation_v1", encrypt(array.toString())).apply()
+        val array = JSONArray()
+        valid.takeLast(300).forEach { message ->
+            array.put(JSONObject().put("role", message.role).put("content", message.content))
+        }
+        prefs.edit().putString("conversation_v1", encrypt(array.toString())).apply()
     }
 
     fun clearConversation(context: Context) {
