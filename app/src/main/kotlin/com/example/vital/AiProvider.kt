@@ -678,7 +678,9 @@ object AiProvider {
                         messages.put(JSONObject(message.toString()).put("role", "assistant"))
                         for (call in calls) {
                             val resultText = when (call.name) {
-                                "search_records" -> AiToolEngine.executeReadOnly(
+                                "search_records" -> {
+                                    observedRecordIds.clear()
+                                    AiToolEngine.executeReadOnly(
                                     context, call.name, call.arguments.toMutableMap().apply {
                                         if ("update_record" in allowedModelActions || "delete_record" in allowedModelActions) {
                                             val requestedLimit = this["limit"]?.toIntOrNull() ?: 20
@@ -687,7 +689,6 @@ object AiProvider {
                                     }
                                 ).fold(
                                     onSuccess = { records ->
-                                        observedRecordIds.clear()
                                         records.forEach { observedRecordIds.add(it.id) }
                                         if (records.isEmpty()) "Локальных записей по запросу не найдено."
                                         else buildString {
@@ -708,6 +709,7 @@ object AiProvider {
                                     },
                                     onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
                                 )
+                                }
                                 "create_record", "update_record", "delete_record" -> {
                                     if (call.name != "create_record") {
                                         require(observedRecordIds.size == 1) {
