@@ -15,8 +15,13 @@ references, not runtime dependencies.
   the chat notice instead of being silently treated as no pending draft.
 - Confirmed writes use the record's stable ID, so retrying the same confirmation replaces
   the same record rather than creating a duplicate.
-- Local record search is available in chat with commands such as
-  "найди мои записи о сне" or "покажи мои записи".
+- A provider-independent tool registry now defines `search_records`, `create_record`,
+  `update_record`, and `delete_record`, including allowed arguments and confirmation policy.
+- Generic tool dispatch currently executes only validated read-only `search_records` calls.
+  Unknown arguments, invalid limits, unknown tools, and all write-tool dispatch attempts fail
+  closed. The chat search path uses this dispatcher rather than calling storage directly.
+- Local record search accepts explicit requests such as "найди мои записи о сне",
+  "покажи записи про сон" or "отыщи мои данные".
 - Local record create, update, and delete operations are routed through `AiToolEngine`.
   Library edits validate required fields and ISO dates; destructive deletion remains behind
   an explicit confirmation dialog. These operations are not yet exposed as autonomous model
@@ -43,11 +48,11 @@ references, not runtime dependencies.
 
 ## Next implementation stages
 
-1. Add provider capability detection and structured-output adapters rather than assuming
-   every OpenAI-compatible endpoint supports identical features.
+1. Add provider capability detection and structured-output/function-calling adapters rather
+   than assuming every OpenAI-compatible endpoint supports identical features.
 2. Add schema-versioned action envelopes with typed arguments, validation errors, and
-   idempotency keys.
-3. Expose search, update, and delete as controlled chat actions with preview and confirmation.
+   idempotency keys; map provider tool-call payloads into the local registry.
+3. Expose update and delete as controlled chat actions with preview and confirmation.
 4. Replace extractive chat summaries with stable message IDs and summary ranges.
 5. Add automated tests for parser intent, malformed model output, confirmation recovery,
    duplicate confirmation, archive read failures, and explicit deletion.
