@@ -136,8 +136,16 @@ private fun HealthStat(modifier: Modifier, title: String, value: String, detail:
 
 @Composable
 fun DataScreen(modifier: Modifier) {
+    val context = LocalContext.current
+    var records by remember { mutableStateOf(HealthMemoryStore.load(context)) }
     var showAdd by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf("") }
+    var recordTitle by remember { mutableStateOf("") }
+    var recordValue by remember { mutableStateOf("") }
+    var recordUnit by remember { mutableStateOf("") }
+    var recordDate by remember { mutableStateOf("") }
+    var recordNotes by remember { mutableStateOf("") }
+    var recordVerified by remember { mutableStateOf(false) }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -178,10 +186,32 @@ fun DataScreen(modifier: Modifier) {
                     Text("COLLECTION", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                     Text("Твои материалы", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                 }
-                Text("0 ITEMS", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                Text("${records.size} ITEMS", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
             }
         }
-        item { EmptyState("Здесь пока чисто", "Добавь первый файл или запись. Перед сохранением распознанные значения должны быть проверены и подтверждены тобой.") }
+        if (records.isEmpty()) {
+            item { EmptyState("Здесь пока чисто", "Добавь первую запись. Она сохранится локально и будет доступна для твоей личной истории.") }
+        } else {
+            items(records, key = { it.id }) { record ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(VitalColors.surface)
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(17.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(record.category.uppercase(), Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(if (record.verified) "ПОДТВЕРЖДЕНО" else "НЕ ПРОВЕРЕНО", color = if (record.verified) VitalColors.success else VitalColors.warning, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(record.title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    if (record.value.isNotBlank()) Text("${record.value} ${record.unit}", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
+                    Text(listOf(record.date, record.notes).filter { it.isNotBlank() }.joinToString(" · "), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text("Удалить", color = VitalColors.terracotta, fontSize = 11.sp, modifier = Modifier.clickable {
+                            HealthMemoryStore.delete(context, record.id)
+                            records = HealthMemoryStore.load(context)
+                        }.padding(5.dp))
+                    }
+                }
+            }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("БЫСТРЫЕ ТИПЫ ЗАПИСЕЙ", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
@@ -199,17 +229,45 @@ fun DataScreen(modifier: Modifier) {
         AlertDialog(
             onDismissRequest = { showAdd = false },
             containerColor = VitalColors.surface,
-            title = { Text(if (chosen.isBlank()) "Что добавим?" else chosen, color = VitalColors.textPrimary) },
+            title = { Text("Добавить запись", color = VitalColors.textPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("Анализ или документ", "Препарат или добавку", "Показатель", "Запись о самочувствии", "Питание", "Данные устройства").forEach { item ->
-                        Text((if (chosen == item) "✓  " else "") + item, color = if (chosen == item) VitalColors.mint else VitalColors.textSecondary, modifier = Modifier.fillMaxWidth().clickable { chosen = item }.padding(vertical = 10.dp))
+                Column(Modifier.fillMaxWidth().heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ТИП ЗАПИСИ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое").forEach { type ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen == type) VitalColors.surfaceSoft else Color.Transparent).clickable { chosen = type }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (chosen == type) "●" else "○", color = VitalColors.mint)
+                            Spacer(Modifier.width(8.dp))
+                            Text(type, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    Text("Форма сохранения будет следующим этапом. Сейчас запись ещё не сохраняется.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = recordTitle, onValueChange = { recordTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Название / показатель") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = recordValue, onValueChange = { recordValue = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Значение") })
+                        OutlinedTextField(value = recordUnit, onValueChange = { recordUnit = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Единица") })
+                    }
+                    OutlinedTextField(value = recordDate, onValueChange = { recordDate = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Дата (например, 2026-12-09)") })
+                    OutlinedTextField(value = recordNotes, onValueChange = { recordNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Заметки / источник / референс") }, minLines = 2)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = recordVerified, onCheckedChange = { recordVerified = it })
+                        Text("Я проверил данные — они верны", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Запись хранится локально в зашифрованном виде. В AI она попадёт только после отдельного разрешения и только если отмечена как проверенная.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Понятно", color = VitalColors.mint) } },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Закрыть", color = VitalColors.textSecondary) } }
+            confirmButton = {
+                TextButton(onClick = {
+                    if (chosen.isNotBlank() && recordTitle.isNotBlank()) {
+                        HealthMemoryStore.save(context, HealthRecord(category = chosen, title = recordTitle.trim(),
+                            value = recordValue.trim(), unit = recordUnit.trim(), date = recordDate.trim(),
+                            notes = recordNotes.trim(), verified = recordVerified))
+                        records = HealthMemoryStore.load(context)
+                        chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
+                        recordDate = ""; recordNotes = ""; recordVerified = false
+                        showAdd = false
+                    }
+                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
+            },
+            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
     }
 }
