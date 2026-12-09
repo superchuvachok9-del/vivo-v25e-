@@ -157,6 +157,7 @@ fun DataScreen(modifier: Modifier) {
     var recordDate by remember { mutableStateOf("") }
     var recordNotes by remember { mutableStateOf("") }
     var recordVerified by remember { mutableStateOf(false) }
+    var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -215,6 +216,18 @@ fun DataScreen(modifier: Modifier) {
                     if (record.value.isNotBlank()) Text("${record.value} ${record.unit}", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
                     Text(listOf(record.date, record.notes).filter { it.isNotBlank() }.joinToString(" · "), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text("Изменить", color = VitalColors.mint, fontSize = 11.sp, modifier = Modifier.clickable {
+                            editingRecord = record
+                            chosen = record.category
+                            recordTitle = record.title
+                            recordValue = record.value
+                            recordUnit = record.unit
+                            recordDate = record.date
+                            recordNotes = record.notes
+                            recordVerified = record.verified
+                            showAdd = true
+                        }.padding(5.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text("Удалить", color = VitalColors.terracotta, fontSize = 11.sp, modifier = Modifier.clickable {
                             HealthMemoryStore.delete(context, record.id)
                             records = HealthMemoryStore.load(context)
@@ -240,7 +253,7 @@ fun DataScreen(modifier: Modifier) {
         AlertDialog(
             onDismissRequest = { showAdd = false },
             containerColor = VitalColors.surface,
-            title = { Text("Добавить запись", color = VitalColors.textPrimary) },
+            title = { Text(if (editingRecord == null) "Добавить запись" else "Изменить запись", color = VitalColors.textPrimary) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("ТИП ЗАПИСИ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -268,17 +281,33 @@ fun DataScreen(modifier: Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     if (chosen.isNotBlank() && recordTitle.isNotBlank()) {
-                        HealthMemoryStore.save(context, HealthRecord(category = chosen, title = recordTitle.trim(),
-                            value = recordValue.trim(), unit = recordUnit.trim(), date = recordDate.trim(),
-                            notes = recordNotes.trim(), verified = recordVerified))
+                        val updatedRecord = editingRecord?.copy(
+                            category = chosen,
+                            title = recordTitle.trim(),
+                            value = recordValue.trim(),
+                            unit = recordUnit.trim(),
+                            date = recordDate.trim(),
+                            notes = recordNotes.trim(),
+                            verified = recordVerified
+                        ) ?: HealthRecord(
+                            category = chosen,
+                            title = recordTitle.trim(),
+                            value = recordValue.trim(),
+                            unit = recordUnit.trim(),
+                            date = recordDate.trim(),
+                            notes = recordNotes.trim(),
+                            verified = recordVerified
+                        )
+                        HealthMemoryStore.save(context, updatedRecord)
                         records = HealthMemoryStore.load(context)
+                        editingRecord = null
                         chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
                         recordDate = ""; recordNotes = ""; recordVerified = false
                         showAdd = false
                     }
                 }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
             },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
+            dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = ""; recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
     }
 }
