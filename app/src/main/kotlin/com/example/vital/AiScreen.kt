@@ -119,11 +119,17 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         if (pending != null && HealthCommandInterpreter.isYes(text)) {
             messages.add(AiChatMessage("user", text))
             HealthMemoryStore.save(context, pending)
-            messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${pending.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
-            pendingHealthSave = null
+                .onSuccess {
+                    messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${pending.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
+                    pendingHealthSave = null
+                    notice = "Запись добавлена в твою локальную Health Memory."
+                }
+                .onFailure {
+                    messages.add(AiChatMessage("assistant", "Не удалось сохранить запись: ${it.message ?: "ошибка локального архива"}. Существующие данные не изменены. Исправь проблему и повтори «да», чтобы попробовать снова."))
+                    notice = "Запись не сохранена. Проверь сообщение об ошибке."
+                }
             AiProvider.saveConversation(context, messages)
             onQuestionChange("")
-            notice = "Запись добавлена в твою локальную Health Memory."
             return
         }
         if (pending != null && HealthCommandInterpreter.isNo(text)) {
@@ -142,8 +148,14 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             onQuestionChange("")
             if (detected.explicitSave) {
                 HealthMemoryStore.save(context, detected.record)
-                messages.add(AiChatMessage("assistant", "Записал в раздел «Данные»: ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Запись сохранена как непроверенная; её можно открыть, исправить или удалить."))
-                notice = "Информация сохранена локально по твоей команде."
+                    .onSuccess {
+                        messages.add(AiChatMessage("assistant", "Записал в раздел «Данные»: ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Запись сохранена как непроверенная; её можно открыть, исправить или удалить."))
+                        notice = "Информация сохранена локально по твоей команде."
+                    }
+                    .onFailure {
+                        messages.add(AiChatMessage("assistant", "Не удалось сохранить запись: ${it.message ?: "ошибка локального архива"}. Существующие данные не изменены."))
+                        notice = "Запись не сохранена. Проверь сообщение об ошибке."
+                    }
             } else {
                 pendingHealthSave = detected.record
                 messages.add(AiChatMessage("assistant", "Ты сообщил(а): ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Хочешь, чтобы я сохранил эту информацию в твоих записях здоровья? Ответь «да» или «нет»."))
