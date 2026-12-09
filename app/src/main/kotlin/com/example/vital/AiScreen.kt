@@ -261,29 +261,36 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
 
     Column(modifier.fillMaxSize().background(VitalColors.background)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 13.dp, bottom = 11.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF173B32), Color(0xFF477965)))), contentAlignment = Alignment.Center) {
-                    AiOrb(orbSize = 39.dp)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("VITAL AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
-                    Text("Твой помощник", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                    Text(if (configured) model else "Модель не подключена", color = if (configured) VitalColors.success else VitalColors.textMuted, fontSize = 10.sp, maxLines = 1)
-                    Text(if (configured) "≈ ${usageStats.promptTokens + usageStats.completionTokens} токенов · ${usageStats.requests} запросов" else "Подключи модель в настройках", color = VitalColors.textMuted, fontSize = 9.sp, maxLines = 1)
-                }
+            Text(
+                "Чат",
+                modifier = Modifier.weight(1f),
+                color = VitalColors.textPrimary,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Box(
+                Modifier.size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(VitalColors.surface)
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(13.dp))
+                    .clickable { showSettings = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙", color = VitalColors.mint, fontSize = 19.sp)
             }
-            Box(Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showSettings = true }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("⚙", color = VitalColors.mint, fontSize = 15.sp)
-                    Text("AI", color = VitalColors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Spacer(Modifier.width(7.dp))
-            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showNewChatConfirm = true }.padding(8.dp), contentAlignment = Alignment.Center) {
-                Text("＋", color = VitalColors.mint, fontSize = 22.sp)
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(VitalColors.surface)
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(13.dp))
+                    .clickable { showNewChatConfirm = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("＋", color = VitalColors.mint, fontSize = 23.sp)
             }
         }
 
