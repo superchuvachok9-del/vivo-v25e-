@@ -149,8 +149,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                         Text("PERSONAL HEALTH INTELLIGENCE", color = Color.White.copy(alpha = .7f), fontSize = 8.sp, letterSpacing = .8.sp)
                                     }
                                 }
-                                Text("Давай разберёмся
-в твоём здоровье.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.6).sp)
+                                Text("Давай разберёмся\\nв твоём здоровье.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.6).sp)
                                 Text("Задай вопрос — я помогу понять информацию, увидеть важное и подготовиться к разговору со специалистом.", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Box(Modifier.size(6.dp).clip(CircleShape).background(VitalColors.lime))
