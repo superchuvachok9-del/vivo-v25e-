@@ -296,7 +296,7 @@ object AiProvider {
                 require(settings.apiKey.isNotBlank() && settings.model.isNotBlank()) { "Сначала подключи AI-модель." }
                 val contextText = history.takeLast(12)
                     .filter { it.role == "user" || it.role == "assistant" }
-                    .joinToString("\\n") { "${it.role.uppercase()}: ${it.content}" }
+                    .joinToString("\n") { "${it.role.uppercase()}: ${it.content}" }
                     .takeLast(9000)
                 val system = """Ты извлекаешь структурированные личные записи из переписки. Верни только один JSON-объект без Markdown и пояснений.
 Схема: {"title":"...","category":"...","value":"...","unit":"...","date":"YYYY-MM-DD или пустая строка","notes":"..."}.
@@ -305,7 +305,7 @@ object AiProvider {
                     .put(JSONObject().put("role", "system").put("content", system))
                     .put(JSONObject().put("role", "user").put(
                         "content",
-                        "КОНТЕКСТ ПЕРЕПИСКИ:\\n$contextText\\n\\nКОМАНДА ПОЛЬЗОВАТЕЛЯ:\\n$command"
+                        "КОНТЕКСТ ПЕРЕПИСКИ:\n$contextText\n\nКОМАНДА ПОЛЬЗОВАТЕЛЯ:\n$command"
                     ))
                 val payload = JSONObject()
                     .put("model", settings.model)
