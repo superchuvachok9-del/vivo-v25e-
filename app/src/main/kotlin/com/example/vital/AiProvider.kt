@@ -370,13 +370,22 @@ object AiProvider {
                         }.trim()
                         val reason = choice.optString("finish_reason").takeIf { it != "null" }.orEmpty()
                         Triple(textPart, reason, Pair(promptTokens, completionTokens))
+                    } catch (failure: Exception) {
+                        if (pass > 0) {
+                            finalReason = "continuation_error"
+                            break
+                        }
+                        throw failure
                     } finally {
                         conn.disconnect()
                     }
                     val part = parsed.first
-                    require(part.isNotBlank() && part != "null") {
-                        if (pass == 0) "Модель вернула пустой текст вместо ответа. Проверь совместимость провайдера и модели."
-                        else "Модель не вернула продолжение ответа. Предыдущая часть сохранена."
+                    if (part.isBlank() || part == "null") {
+                        if (pass > 0) {
+                            finalReason = "continuation_empty"
+                            break
+                        }
+                        throw IllegalStateException("Модель вернула пустой текст вместо ответа. Проверь совместимость провайдера и модели.")
                     }
                     answerParts.add(part)
                     finalReason = parsed.second
@@ -398,6 +407,8 @@ object AiProvider {
                 var finalAnswer = answerParts.joinToString("\n\n")
                 if (finalReason == "length") {
                     finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
+                } else if (finalReason == "continuation_error" || finalReason == "continuation_empty") {
+                    finalAnswer += "\n\n_Не удалось автоматически получить следующую часть. Предыдущая часть ответа сохранена._"
                 }
                 recordUsage(
                     context,
