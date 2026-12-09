@@ -23,8 +23,10 @@ references, not runtime dependencies.
   calling storage directly.
 - The Chat Completions request loop now offers only `search_records` to providers using the
   OpenAI-compatible protocol (OpenCode Zen is excluded pending protocol verification). The
-  model may call the local search tool, receive bounded record summaries under the original
-  provider call IDs, and then produce a grounded natural-language answer. The loop is capped
+  model may call the local search tool only when the user's latest message explicitly asks
+  VITAL to consult saved personal records. It receives bounded record summaries under the
+  original provider call IDs, then produces a grounded natural-language answer. Empty search
+  queries are rejected. The loop is capped
   at two tool rounds and four calls per response. Providers that explicitly reject tool
   parameters are retried once without tools.
 - Provider-native tool calling currently has read-only access only. The schema builder can
