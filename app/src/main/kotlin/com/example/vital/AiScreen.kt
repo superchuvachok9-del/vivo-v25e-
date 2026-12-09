@@ -29,7 +29,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 Text("AI-помощник", color = VitalColors.textPrimary, fontSize = 27.sp, lineHeight = 33.sp)
                 Text("Знания о здоровье. В контексте твоих данных.", color = VitalColors.textSecondary, fontSize = 12.sp)
             }
-            AiOrb(size = 66.dp)
+            AiOrb(orbSize = 66.dp)
         }
 
         LazyColumn(
