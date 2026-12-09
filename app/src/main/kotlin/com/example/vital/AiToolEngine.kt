@@ -163,6 +163,9 @@ object AiToolEngine {
             return Result.failure(IllegalArgumentException("Инструмент $name получил неизвестные аргументы."))
         }
         val query = arguments["query"].orEmpty().trim()
+        if (query.isBlank()) {
+            return Result.failure(IllegalArgumentException("Для поиска нужен непустой запрос."))
+        }
         if (query.length > 300) {
             return Result.failure(IllegalArgumentException("Поисковый запрос слишком длинный."))
         }
@@ -171,6 +174,18 @@ object AiToolEngine {
             return Result.failure(IllegalArgumentException("Лимит поиска должен быть от 1 до 100."))
         }
         return searchRecords(context, query, limit)
+    }
+
+    /**
+     * Model-initiated local search is available only when the user's latest
+     * message explicitly asks VITAL to consult saved personal information.
+     */
+    fun allowsModelRecordSearch(text: String): Boolean {
+        val normalized = text.trim().lowercase()
+        if (normalized.isBlank()) return false
+        return Regex(
+            "(?iu)(мои\\s+(?:личные\\s+)?(?:записи|данные|заметки)|моих\\s+(?:записях|данных|заметках)|по\\s+моим\\s+данным|в\\s+моей\\s+библиотеке|что\\s+я\\s+(?:сохранял|сохраняла|записывал|записывала)|что\\s+у\\s+меня\\s+сохранено|учитывая\\s+мои\\s+(?:записи|данные)|на\\s+основе\\s+моих\\s+(?:записей|данных)|my\\s+(?:saved\\s+)?(?:records|notes|data)|based\\s+on\\s+my\\s+(?:records|data))"
+        ).containsMatchIn(normalized)
     }
 
     /** Recognizes only explicit requests to search the user's own saved records. */
