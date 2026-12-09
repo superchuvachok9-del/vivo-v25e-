@@ -358,9 +358,19 @@ fun ProfileScreen(modifier: Modifier) {
                     }
                     if (showModels && models.isNotEmpty()) {
                         Text("ДОСТУПНЫЕ МОДЕЛИ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Column(Modifier.heightIn(max = 150.dp).fillMaxWidth()) {
-                            models.take(40).forEach { id ->
-                                Text(id, Modifier.fillMaxWidth().clickable { model = id; showModels = false }.padding(vertical = 7.dp), color = if (model == id) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                        LazyColumn(
+                            Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            items(models) { id ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { model = id; showModels = false }
+                                        .padding(horizontal = 4.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(id, Modifier.weight(1f), color = if (model == id) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                                    if (model == id) Text("✓", color = VitalColors.mint)
+                                }
                                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                             }
                         }
