@@ -43,6 +43,12 @@ data class AiUsageStats(
     val estimated: Boolean = false
 )
 
+data class AiFunctionCall(
+    val id: String,
+    val name: String,
+    val arguments: Map<String, String>
+)
+
 object AiProvider {
     private const val PREFS = "vital_ai_settings"
     private const val KEY_ALIAS = "vital_ai_master_key"
@@ -60,6 +66,100 @@ object AiProvider {
         AiProviderOption("cerebras", "Cerebras", "https://api.cerebras.ai/v1"),
         AiProviderOption("fireworks", "Fireworks AI", "https://api.fireworks.ai/inference/v1")
     )
+
+    /**
+     * OpenAI-compatible function schema for providers that accept the Chat
+     * Completions tools parameter. Actual support is model-dependent; callers
+     * must retain a fallback to ordinary chat completions.
+     */
+    fun functionToolDefinitions(): JSONArray {
+        fun property(description: String, type: String = "string") =
+            JSONObject().put("type", type).put("description", description)
+
+        val searchProperties = JSONObject()
+            .put("query", property("Ключевые слова для поиска личных записей"))
+            .put("limit", property("Максимум результатов от 1 до 100", "integer"))
+        val search = JSONObject()
+            .put("type", "function")
+            .put("function", JSONObject()
+                .put("name", "search_records")
+                .put("description", "Найти совпадающие записи в локальной библиотеке пользователя. Только чтение.")
+                .put("parameters", JSONObject()
+                    .put("type", "object")
+                    .put("properties", searchProperties)
+                    .put("required", JSONArray().put("query"))
+                    .put("additionalProperties", false)))
+
+        val writeProperties = JSONObject()
+            .put("title", property("Название записи"))
+            .put("category", property("Категория записи"))
+            .put("value", property("Значение, если известно"))
+            .put("unit", property("Единица измерения, если применимо"))
+            .put("date", property("Дата ISO YYYY-MM-DD или пустая строка"))
+            .put("notes", property("Подробности, известные из переписки"))
+        val create = JSONObject()
+            .put("type", "function")
+            .put("function", JSONObject()
+                .put("name", "create_record")
+                .put("description", "Подготовить черновик записи. Не сохранять без отдельного подтверждения пользователя.")
+                .put("parameters", JSONObject()
+                    .put("type", "object")
+                    .put("properties", writeProperties)
+                    .put("required", JSONArray().put("title").put("category").put("notes"))
+                    .put("additionalProperties", false)))
+        return JSONArray().put(search).put(create)
+    }
+
+    /**
+     * Parses provider-native tool_calls into a strict local representation.
+     * Unknown tools, malformed JSON, non-string values and extra fields are rejected.
+     */
+    fun parseFunctionCalls(message: JSONObject): Result<List<AiFunctionCall>> = runCatching {
+        val calls = message.optJSONArray("tool_calls")
+            ?: return@runCatching emptyList()
+        require(calls.length() in 1..4) { "Модель вернула недопустимое количество вызовов инструментов." }
+        val allowed = mapOf(
+            "search_records" to setOf("query", "limit"),
+            "create_record" to setOf("title", "category", "value", "unit", "date", "notes")
+        )
+        (0 until calls.length()).map { index ->
+            val call = calls.optJSONObject(index)
+                ?: throw IllegalArgumentException("Некорректный вызов инструмента.")
+            val id = call.optString("id").takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("У вызова инструмента отсутствует ID.")
+            val function = call.optJSONObject("function")
+                ?: throw IllegalArgumentException("Отсутствует описание функции.")
+            val name = function.optString("name")
+            val fields = allowed[name]
+                ?: throw IllegalArgumentException("Инструмент '$name' не разрешён.")
+            val raw = function.optString("arguments")
+            require(raw.isNotBlank() && raw.length <= 12000) { "Аргументы инструмента пусты или слишком велики." }
+            val json = JSONObject(raw)
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(key in fields) { "Неизвестный аргумент '$key' для $name." }
+            }
+            val args = LinkedHashMap<String, String>()
+            for (key in fields) {
+                if (!json.has(key) || json.isNull(key)) continue
+                val value = json.get(key)
+                require(value is String || (key == "limit" && value is Number)) {
+                    "Аргумент '$key' имеет неверный тип."
+                }
+                args[key] = value.toString()
+            }
+            if (name == "search_records") {
+                require(args["query"] != null) { "Для поиска нужен query." }
+                require((args["limit"]?.toIntOrNull() ?: 20) in 1..100) { "Лимит поиска должен быть от 1 до 100." }
+            } else {
+                require(args["title"].orEmpty().isNotBlank()) { "Для черновика нужно название." }
+                require(args["category"].orEmpty().isNotBlank()) { "Для черновика нужна категория." }
+                require(args["notes"].orEmpty().isNotBlank()) { "Для черновика нужны подробности." }
+            }
+            AiFunctionCall(id, name, args)
+        }
+    }
 
     fun endpointFor(providerId: String): String =
         providers.firstOrNull { it.id == providerId }?.endpoint ?: providers.first().endpoint
