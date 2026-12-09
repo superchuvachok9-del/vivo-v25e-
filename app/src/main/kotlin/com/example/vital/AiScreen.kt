@@ -50,6 +50,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         mutableStateOf(
             pendingLoadResult.exceptionOrNull()?.let {
                 "Не удалось восстановить черновик сохранения: ${it.message ?: "ошибка хранилища"}"
+            } ?: pendingActionLoadResult.exceptionOrNull()?.let {
+                "Не удалось восстановить черновик действия: ${it.message ?: "ошибка хранилища"}"
             } ?: ""
         )
     }
@@ -374,7 +376,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             return
         }
 
-        if (pendingDraftBlocked && AiToolEngine.requestedModelActions(text).any { it == "create_record" }) {
+        if (pendingDraftBlocked && AiToolEngine.requestedModelActions(text).any { it != "search_records" }) {
             messages.add(AiChatMessage("user", text))
             messages.add(AiChatMessage("assistant", "Не могу создать новый черновик: предыдущий черновик не удалось восстановить. Сначала нужно восстановить доступ к локальному хранилищу."))
             AiProvider.saveConversation(context, messages)
