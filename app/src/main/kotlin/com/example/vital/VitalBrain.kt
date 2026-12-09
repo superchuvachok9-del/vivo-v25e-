@@ -21,10 +21,16 @@ object VitalBrain {
             return Result.failure(IllegalStateException("Сначала нужно разрешить отправку сообщения выбранному AI-провайдеру."))
         }
         return runCatching {
+            val records = HealthMemoryStore.loadResult(context).getOrElse {
+                throw IllegalStateException(
+                    "Не удалось безопасно прочитать личный архив. Контекст не подготовлен, чтобы не принять ошибку хранения за отсутствие записей.",
+                    it
+                )
+            }
             val pack = AiMemory.prepare(context, history)
             VitalBrainRequestContext(
                 conversation = pack,
-                healthRecordsAvailable = HealthMemoryStore.load(context).size,
+                healthRecordsAvailable = records.size,
                 healthContextIncluded = pack.healthContext.isNotBlank()
             )
         }
