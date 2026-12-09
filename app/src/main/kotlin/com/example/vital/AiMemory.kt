@@ -73,13 +73,13 @@ object AiMemory {
             if (clean.isBlank()) return@forEach
             val sentences = clean.split(Regex("(?<=[.!?])\\s+"))
             val selected = if (message.role == "user") {
-                listOf(sentences.firstOrNull().orEmpty())
+                sentences.take(2)
             } else {
                 sentences.take(1)
             }
             selected.filter { it.length >= 18 }.forEach { sentence ->
                 val label = if (message.role == "user") "Пользователь" else "VITAL"
-                facts.add("• $label: ${sentence.take(360)}")
+                facts.add("• $label: ${sentence.take(450)}")
             }
         }
 
