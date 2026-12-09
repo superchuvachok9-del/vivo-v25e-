@@ -361,7 +361,7 @@ fun ProfileScreen(modifier: Modifier) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surfaceSoft).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ПРИВАТНОСТЬ AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Контекст не передаётся автоматически", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                Text("В чат отправляются только сообщения переписки. Медицинские записи VITAL пока не прикрепляет к запросам.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("Медицинские записи не отправляются по умолчанию. Передача возможна только при отдельном разрешении в настройках AI и только для записей, отмеченных тобой как проверенные.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
             }
         }
         item { Text("VITAL  ·  PERSONAL HEALTH INTELLIGENCE", color = VitalColors.textMuted, fontSize = 9.sp, letterSpacing = 1.sp) }
