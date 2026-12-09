@@ -135,3 +135,31 @@ VITAL уже является работающим MVP: навигация, AI-�
 - The legacy read-only load() accessor remains for compatibility and returns an empty list on failure. New code that makes decisions or performs mutations should use loadResult(); mutations already use the strict path.
 - SharedPreferences is not an ideal long-term store for a growing medical history. Although the 300-record truncation is removed, storage size and write latency still need a database migration.
 - No Android build, emulator run, or device smoke test has been performed for this remediation. Static source checks only; CodeAssist compatibility must be confirmed by the user’s next build/device test.
+
+
+## Product implementation update — 2026-12-09
+
+The following audit findings now have source-level implementations. These changes have **not yet been compiled or device-tested**.
+
+### Implemented
+- Personal library: dynamic category filters, full-text search across title/value/unit/notes/category/source/date, newest/oldest sorting, and strict ISO date validation for newly saved or edited entries.
+- Backup export: creates a real JSON file using Android's document picker rather than only sharing JSON text.
+- Backup restore: validates the VITAL export marker and record structure, limits input to 5 MB / 10,000 records, and merges by stable record ID. Existing records are not overwritten. The restore path aborts if the current archive cannot be read safely.
+- Reminders: encrypted local reminder storage, one-time and daily alarms, Android notification channel, notification permission request on Android 13+, reboot rescheduling, and neutral lock-screen notification content. Android may delay delivery under battery optimization; exact delivery time is not guaranteed.
+- AI chat UX: autoscroll, retry of the last failed cloud request without duplicating the user message, and confirmation before clearing the current conversation.
+- VITAL Brain now uses strict archive reads when preparing context and refuses to proceed if the personal archive is unreadable, rather than silently treating a storage error as an empty archive.
+
+### Still open
+- These source changes still require a successful CodeAssist build and real-device smoke test.
+- The encrypted record/reminder stores remain JSON blobs in SharedPreferences; migrate to a transactional database with schema migrations and recovery tooling.
+- Add a proper preview step before importing a backup, plus export of the complete app state (conversation, reminders, provider settings) only where privacy and key portability can be handled safely.
+- Improve analytics with user-selectable metrics, date ranges, correct numeric parsing and clear units.
+- Implement provider-specific API adapters, provider health checks, model capability metadata and robust cancellation/retry policies.
+- Improve AI memory with stable message IDs and compaction checkpoints; current extractive summary can still drift after transcript retention limits.
+- Add multi-conversation management, data correction history, typed records, document import/OCR, Health Connect integration, theme/language controls and accessibility review.
+- Review reminder behavior on the target Android device, especially notification permission, reboot behavior, battery optimization and timezone changes.
+
+### Verification status
+- User confirmed that the previous installed build worked before this implementation batch.
+- GitHub source updates completed; no Android build, emulator run or post-change device test was available from this environment.
+- Do not treat this implementation batch as release-ready until it has been built and exercised on the user's CodeAssist/device setup.
