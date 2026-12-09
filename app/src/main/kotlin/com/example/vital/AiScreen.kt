@@ -125,9 +125,21 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         error = ""
         notice = ""
         busy = true
-        val contextPack = AiMemory.prepare(context, messages.toList())
+        val brainResult = VitalBrain.prepare(context, messages.toList())
+        if (brainResult.isFailure) {
+            error = brainResult.exceptionOrNull()?.message ?: "Не удалось подготовить контекст VITAL."
+            busy = false
+            return
+        }
+        val brainContext = brainResult.getOrThrow()
         AiProvider.saveConversation(context, messages)
-        AiProvider.send(context, settings, contextPack.recentMessages, contextPack.summary, contextPack.healthContext) { result ->
+        AiProvider.send(
+            context,
+            settings,
+            brainContext.conversation.recentMessages,
+            brainContext.conversation.summary,
+            brainContext.conversation.healthContext
+        ) { result ->
             result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages); usageStats = AiProvider.loadUsage(context) }
                 .onFailure { error = it.message ?: "Не удалось получить ответ." }
             busy = false
@@ -227,17 +239,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clickable {
-                                        HealthMemoryStore.save(
-                                            context,
-                                            HealthRecord(
-                                                category = "Другое",
-                                                title = "Заметка из диалога с VITAL",
-                                                date = java.time.LocalDate.now().toString(),
-                                                notes = message.content,
-                                                source = "Сохранено пользователем из ответа VITAL",
-                                                verified = false
-                                            )
-                                        )
+                                        VitalBrain.saveAssistantNote(context, message.content)
                                         notice = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием."
                                     }.padding(vertical = 5.dp)
                                 )
