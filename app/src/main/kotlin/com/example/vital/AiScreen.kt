@@ -148,6 +148,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 append("Сейчас:\n").append(before.title).append(" · ").append(before.category)
                 if (before.value.isNotBlank()) append(" · ").append(before.value).append(" ").append(before.unit)
                 if (before.date.isNotBlank()) append(" · ").append(before.date)
+                if (before.notes.isNotBlank()) append("\nЗаметка: ").append(before.notes.take(500))
                 append("\n\nСтанет:\n")
             } else {
                 append("Новая запись:\n")
