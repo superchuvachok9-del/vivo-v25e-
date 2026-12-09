@@ -675,9 +675,6 @@ object AiProvider {
                                     onFailure = { "Поиск не выполнен: ${it.message ?: "ошибка локального архива"}" }
                                 )
                                 "create_record", "update_record", "delete_record" -> {
-                                    require(pendingAction == null) {
-                                        "В одном запросе уже подготовлено действие. Сначала подтверди или отмени его."
-                                    }
                                     val stagedResult = AiToolEngine.stageModelAction(
                                         context, call.name, call.arguments
                                     )
@@ -723,10 +720,13 @@ object AiProvider {
                     }
                     break
                 }
-                if (answerParts.isEmpty() && finalReason.isBlank()) {
+                if (answerParts.isEmpty() && finalReason.isBlank() && pendingAction == null) {
                     throw IllegalStateException("Не удалось получить ответ от модели.")
                 }
                 var finalAnswer = answerParts.joinToString("\n\n")
+                if (finalAnswer.isBlank() && pendingAction != null) {
+                    finalAnswer = "Подготовил черновик действия: ${pendingAction?.summary.orEmpty()}. Архив пока не изменён; требуется подтверждение."
+                }
                 if (finalReason == "length") {
                     finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
                 } else if (finalReason == "continuation_error" || finalReason == "continuation_empty") {
