@@ -146,7 +146,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         }
         if (pending != null) pendingHealthSave = null
 
-        val detected = HealthCommandInterpreter.detect(text)
+        val detected = HealthCommandInterpreter.detect(text, messages.toList())
         if (detected != null) {
             messages.add(AiChatMessage("user", text))
             onQuestionChange("")
@@ -162,7 +162,16 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     }
             } else {
                 pendingHealthSave = detected.record
-                messages.add(AiChatMessage("assistant", "Ты сообщил(а): ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Хочешь, чтобы я сохранил эту информацию в твоих записях здоровья? Ответь «да» или «нет»."))
+                val draft = buildString {
+                    append("Подготовил структурированную запись для проверки.\\n\\n")
+                    append("**").append(detected.record.title).append("**\\n")
+                    append("Категория: ").append(detected.record.category).append("\\n")
+                    if (detected.record.value.isNotBlank()) append("Значение: ").append(detected.record.value).append(" ").append(detected.record.unit).append("\\n")
+                    append("Дата: ").append(detected.record.date).append("\\n\\n")
+                    append(detected.record.notes)
+                    append("\\n\\nСохранить эту запись в разделе «Данные»? Ответь «да» или «нет».")
+                }
+                messages.add(AiChatMessage("assistant", draft))
             }
             AiProvider.saveConversation(context, messages)
             return
