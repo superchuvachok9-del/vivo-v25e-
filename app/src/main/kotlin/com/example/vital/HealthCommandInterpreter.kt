@@ -32,7 +32,7 @@ object HealthCommandInterpreter {
 
     private fun parseKnownMetric(text: String): HealthRecord? {
         val normalized = text.lowercase()
-        if (listOf("примерно", "около", "возможно", "может быть", "от ", " до ", "или", "не уверен", "не уверена").any { normalized.contains(it) }) return null
+        if (Regex("(?iu)\\b(примерно|около|возможно|может быть|от|до|или|не уверен|не уверена)\\b").containsMatchIn(normalized)) return null
         val date = when {
             normalized.contains("позавчера") -> LocalDate.now().minusDays(2).toString()
             normalized.contains("вчера") -> LocalDate.now().minusDays(1).toString()
