@@ -35,7 +35,14 @@ import androidx.compose.ui.unit.sp
 fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
     val context = LocalContext.current
     val records = remember { HealthMemoryStore.load(context) }
-    val measurements = records.count { it.category.contains("Измерение", ignoreCase = true) }
+    val measurements = records.filter { it.category.contains("Измерение", ignoreCase = true) }
+    val numericGroups = measurements.mapNotNull { record ->
+        val number = Regex("-?\\d+(?:[.,]\\d+)?").find(record.value)?.value?.replace(',', '.')?.toFloatOrNull()
+        if (number == null) null else (record.title.trim() + " · " + record.unit.trim()) to (record to number)
+    }.groupBy({ it.first }, { it.second })
+    val trend = numericGroups.entries.firstOrNull { it.value.size >= 2 }
+    val dates = trend?.value?.sortedBy { it.first.date }.orEmpty()
+    val latest = measurements.firstOrNull()
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 21.dp),
         verticalArrangement = Arrangement.spacedBy(21.dp),
@@ -53,50 +60,44 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("СЕЙЧАС", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("ПОСЛЕДНЕЕ ИЗМЕРЕНИЕ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("—", color = VitalColors.textPrimary, fontSize = 66.sp, lineHeight = 70.sp, fontWeight = FontWeight.Light)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.padding(bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("нет общей оценки", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text("недостаточно данных", color = VitalColors.textMuted, fontSize = 11.sp)
+                    Text(latest?.value?.ifBlank { "—" } ?: "—", color = VitalColors.textPrimary, fontSize = 48.sp, lineHeight = 54.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(latest?.unit?.ifBlank { latest.title } ?: "нет измерений", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text(latest?.date ?: "Добавь первое измерение", color = VitalColors.textMuted, fontSize = 11.sp)
                     }
                 }
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border, thickness = 1.dp)
-                Text("VITAL не сводит здоровье к одному баллу. Здесь будут видны отдельные показатели и их изменения.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text("Здесь отображаются твои последние введённые значения. VITAL не рассчитывает общий медицинский балл.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.fillMaxWidth()) {
-                HealthStat(Modifier.weight(1f), "ЗАПИСИ", records.size.toString(), if (records.isEmpty()) "пока нет" else "в архиве", VitalColors.turquoise)
+                HealthStat(Modifier.weight(1f), "ЗАПИСИ", records.size.toString(), "в архиве", VitalColors.turquoise)
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
-                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurements.toString(), if (measurements == 0) "пока нет" else "записано", VitalColors.terracotta)
+                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurements.size.toString(), "записано", VitalColors.terracotta)
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
-                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", "—", "нет динамики", VitalColors.violet)
+                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", if (trend != null) "1" else "—", if (trend != null) "доступен" else "нужны 2 точки", VitalColors.violet)
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ИЗМЕНЕНИЯ СО ВРЕМЕНЕМ", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("01 / 03", color = VitalColors.textMuted, fontSize = 9.sp)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("ИЗМЕНЕНИЯ СО ВРЕМЕНЕМ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Твоя динамика", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
-                Text("Графики появятся, когда накопятся реальные измерения.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                Box(Modifier.fillMaxWidth().height(132.dp)) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        for (i in 0..3) {
-                            val y = size.height * i / 3f
-                            drawLine(VitalColors.border, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                        }
-                        drawLine(VitalColors.turquoise.copy(alpha = .65f), Offset(0f, size.height * .72f), Offset(size.width, size.height * .72f), 1.5.dp.toPx())
-                        drawCircle(VitalColors.background, 5.dp.toPx(), Offset(size.width * .92f, size.height * .72f))
-                        drawCircle(VitalColors.turquoise, 3.dp.toPx(), Offset(size.width * .92f, size.height * .72f))
+                if (trend != null) {
+                    Text(trend.key, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    VitalSparkline(Modifier.fillMaxWidth().height(150.dp), dates.map { it.second }, VitalColors.turquoise)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(dates.first().first.date, color = VitalColors.textMuted, fontSize = 9.sp)
+                        Text(dates.last().first.date, color = VitalColors.textMuted, fontSize = 9.sp)
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("ПЕРВЫЕ ЗАПИСИ", color = VitalColors.textMuted, fontSize = 8.sp, letterSpacing = .7.sp)
-                    Text("ПОЯВЯТСЯ ЗДЕСЬ", color = VitalColors.textMuted, fontSize = 8.sp, letterSpacing = .7.sp)
+                    val delta = dates.last().second - dates.first().second
+                    val deltaText = if (delta > 0) "+${"%.2f".format(java.util.Locale.US, delta)}" else "%.2f".format(java.util.Locale.US, delta)
+                    Text("Изменение между записями: $deltaText ${dates.last().first.unit}. Это описательная динамика, не медицинская оценка.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    EmptyState("Пока недостаточно точек", "Добавь минимум два измерения с одинаковым названием и единицей — VITAL построит график по реальным значениям.", "Добавить измерение", onOpenData)
                 }
             }
         }
@@ -105,9 +106,9 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                 Text("ИСТОРИЯ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text("Последние события", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
                 if (records.isEmpty()) {
-                    Text("Твоя история начнётся здесь. Добавленные анализы, измерения и заметки появятся в хронологическом порядке.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    EmptyState("История пока пуста", "Добавь анализ, измерение, препарат или заметку — записи появятся здесь.", "Добавить первую запись", onOpenData)
                 } else {
-                    records.take(5).forEach { record ->
+                    records.take(8).forEach { record ->
                         Row(verticalAlignment = Alignment.Top) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(9.dp).clip(CircleShape).background(VitalColors.terracotta))
@@ -121,17 +122,11 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                         }
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenData() }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Перейти к записям", Modifier.weight(1f), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth().clickable { onOpenData() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Открыть все записи", Modifier.weight(1f), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
                     Text("↗", color = VitalColors.mint, fontSize = 18.sp)
                 }
             }
-        }
-        item {
-            Text("Подробные показатели, референсные интервалы и выводы будут доступны только при наличии исходных данных.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -154,7 +149,7 @@ fun DataScreen(modifier: Modifier) {
     var recordTitle by remember { mutableStateOf("") }
     var recordValue by remember { mutableStateOf("") }
     var recordUnit by remember { mutableStateOf("") }
-    var recordDate by remember { mutableStateOf("") }
+    var recordDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var recordNotes by remember { mutableStateOf("") }
     var recordVerified by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
