@@ -40,6 +40,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var notice by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
+    var activeProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
+    var pendingConsentProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
     var showConsent by remember { mutableStateOf(false) }
     var pendingConsentText by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -99,6 +101,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         )
         AiProvider.save(context, settings)
         AiProvider.saveConnection(context, profile)
+        activeProviderId = settings.providerId
+        cloudConsent = AiProvider.hasCloudConsent(context, settings.providerId)
         savedConnections = AiProvider.loadConnections(context)
         model = chosenModel
         manualModel = chosenModel
@@ -148,12 +152,15 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             return
         }
 
+        val settings = AiProvider.load(context)
+        activeProviderId = settings.providerId
+        cloudConsent = AiProvider.hasCloudConsent(context, settings.providerId)
         if (!cloudConsent) {
             pendingConsentText = text
+            pendingConsentProviderId = settings.providerId
             showConsent = true
             return
         }
-        val settings = AiProvider.load(context)
         if (settings.apiKey.isBlank() || settings.model.isBlank()) {
             showSettings = true
             settingsMessage = "Сначала подключи провайдера и выбери модель."
@@ -338,7 +345,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 Text("Настройки", color = VitalColors.mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { showSettings = true }.padding(4.dp))
             }
             if (cloudConsent) {
-                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false, selectedProviderId); cloudConsent = false }.padding(vertical = 2.dp))
+                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false, activeProviderId); cloudConsent = false }.padding(vertical = 2.dp))
             }
         }
     }
@@ -380,6 +387,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     onClick = {
                                         AiProvider.setActiveConnection(context, saved)
                                         selectedProviderId = saved.settings.providerId
+                                        activeProviderId = saved.settings.providerId
                                         cloudConsent = AiProvider.hasCloudConsent(context, saved.settings.providerId)
                                         apiKey = saved.settings.apiKey
                                         model = saved.settings.model
@@ -408,7 +416,6 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             AiProvider.providers.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.name) }, onClick = {
                                     selectedProviderId = option.id
-                                    cloudConsent = AiProvider.hasCloudConsent(context, option.id)
                                     val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
                                     apiKey = saved?.settings?.apiKey.orEmpty()
                                     model = saved?.settings?.model.orEmpty()
@@ -529,8 +536,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             },
             confirmButton = {
                 TextButton(onClick = {
-                    AiProvider.setCloudConsent(context, true, selectedProviderId)
-                    cloudConsent = true
+                    AiProvider.setCloudConsent(context, true, pendingConsentProviderId)
+                    cloudConsent = pendingConsentProviderId == activeProviderId
                     showConsent = false
                     val pending = pendingConsentText
                     pendingConsentText = ""
