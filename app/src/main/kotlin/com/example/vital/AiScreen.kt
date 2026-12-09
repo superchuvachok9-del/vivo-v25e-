@@ -181,14 +181,14 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 val response = if (found.isEmpty()) {
                     "В локальных записях ничего не найдено."
                 } else buildString {
-                    append("Нашёл в твоих локальных записях: ").append(found.size).append("\\n\\n")
+                    append("Нашёл в твоих локальных записях: ").append(found.size).append("\n\n")
                     found.forEachIndexed { index, record ->
                         append(index + 1).append(". **").append(record.title).append("**\\n")
                         append(record.category)
                         if (record.value.isNotBlank()) append(" · ").append(record.value).append(" ").append(record.unit)
                         if (record.date.isNotBlank()) append(" · ").append(record.date)
-                        if (record.notes.isNotBlank()) append("\\n").append(record.notes.take(260))
-                        append("\\n\\n")
+                        if (record.notes.isNotBlank()) append("\n").append(record.notes.take(260))
+                        append("\n\n")
                     }
                 }
                 messages.add(AiChatMessage("assistant", response.trim()))
