@@ -168,7 +168,7 @@ object AiProvider {
         for (message in valid.asReversed()) {
             val remaining = maxChars - used
             if (remaining <= 0) break
-            val content = if (message.content.length > remaining) message.content.takeLast(remaining) else message.content
+            val content = if (message.content.length > remaining) message.content.take(remaining) else message.content
             result.add(AiChatMessage(message.role, content))
             used += content.length
         }
