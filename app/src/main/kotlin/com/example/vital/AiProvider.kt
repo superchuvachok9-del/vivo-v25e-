@@ -208,7 +208,7 @@ object AiProvider {
                             "\nНе считай эти записи независимо проверенными медицинскими фактами. Сохраняй даты, единицы и неопределённость."
                     ))
                 }
-                val boundedHistory = trimHistory(history, 9000, 8)
+                val boundedHistory = trimHistory(history, 9000, if (contextSummary.isBlank()) 18 else 8)
                 boundedHistory.forEach {
                     if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
