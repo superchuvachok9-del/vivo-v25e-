@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) -> Unit) {
     val context = LocalContext.current
-    val messages = remember { mutableStateListOf<AiChatMessage>() }
+    val messages = remember { mutableStateListOf<AiChatMessage>().apply { addAll(AiProvider.loadConversation(context)) } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
@@ -92,7 +92,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         error = ""
         busy = true
         AiProvider.send(settings, messages.toList()) { result ->
-            result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)) }
+            result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages) }
                 .onFailure { error = it.message ?: "Не удалось получить ответ." }
             busy = false
         }
@@ -120,7 +120,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             }
             Spacer(Modifier.width(7.dp))
-            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); AiProvider.clearConversation(context); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
                 Text("＋", color = VitalColors.mint, fontSize = 22.sp)
             }
         }
@@ -349,7 +349,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             },
             confirmButton = {
-                TextButton(onClick = { saveSettings(); if (configured) showSettings = false }) { Text("Сохранить", color = VitalColors.mint) }
+                TextButton(onClick = { saveSettings(); if (apiKey.isNotBlank() && manualModel.trim().ifBlank { model.trim() }.isNotBlank()) showSettings = false }) { Text("Сохранить", color = VitalColors.mint) }
             },
             dismissButton = {
                 TextButton(onClick = { showSettings = false }) { Text("Закрыть", color = VitalColors.textSecondary) }
