@@ -41,6 +41,7 @@ Implemented:
 - Local extractive conversation summary. When a conversation grows, older turns are compacted into a short summary while the newest turns remain verbatim.
 - Bounded request context to reduce repeated token use.
 - Structured local health records with category, title, value, unit, date, notes/source and user verification flag.
+- Health records can be edited or deleted without creating duplicate entries.
 - Encrypted local health record storage.
 - Separate opt-in before verified health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
