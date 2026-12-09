@@ -80,6 +80,33 @@ object AiProvider {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("secret").apply()
     }
 
+    fun loadConversation(context: Context): List<AiChatMessage> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("conversation_v1", null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val role = item.optString("role")
+                val content = item.optString("content")
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) AiChatMessage(role, content) else null
+            }.takeLast(80)
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveConversation(context: Context, messages: List<AiChatMessage>) {
+        val array = JSONArray()
+        messages.takeLast(80).forEach { message ->
+            if (message.role == "user" || message.role == "assistant") {
+                array.put(JSONObject().put("role", message.role).put("content", message.content))
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("conversation_v1", array.toString()).apply()
+    }
+
+    fun clearConversation(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("conversation_v1").apply()
+    }
+
     fun hasCloudConsent(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CONSENT_KEY, false)
 
     fun setCloudConsent(context: Context, allowed: Boolean) {
