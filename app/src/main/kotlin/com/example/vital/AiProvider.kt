@@ -174,13 +174,13 @@ object AiProvider {
                 val role = item.optString("role")
                 val content = item.optString("content")
                 if ((role == "user" || role == "assistant") && content.isNotBlank()) AiChatMessage(role, content) else null
-            }.takeLast(80)
+            }.takeLast(300)
         }.getOrDefault(emptyList())
     }
 
     fun saveConversation(context: Context, messages: List<AiChatMessage>) {
         val array = JSONArray()
-        messages.takeLast(80).forEach { message ->
+        messages.takeLast(300).forEach { message ->
             if (message.role == "user" || message.role == "assistant") {
                 array.put(JSONObject().put("role", message.role).put("content", message.content))
             }
