@@ -38,19 +38,35 @@ object AiMemory {
         var compacted = false
 
         val recentStart = (valid.size - KEEP_RECENT_MESSAGES).coerceAtLeast(0)
-        val oldMessages = valid.take(recentStart)
-        val recentMessages = valid.drop(recentStart)
-        val shouldCompact = oldMessages.isNotEmpty() &&
-            (valid.size >= COMPACT_AFTER_MESSAGES || oldMessages.sumOf { it.content.length } > 7000)
+        var summarizedCount = prefs.getInt("conversation_summarized_count_v1", 0)
+
+        // If the transcript was cleared or replaced, never attach an unrelated old summary.
+        if (summarizedCount > valid.size) {
+            summary = ""
+            summarizedCount = 0
+            prefs.edit().remove(SUMMARY_KEY).putInt("conversation_summarized_count_v1", 0).apply()
+        }
+
+        val pendingOldMessages = if (recentStart > summarizedCount) {
+            valid.subList(summarizedCount, recentStart)
+        } else emptyList()
+
+        val pendingChars = pendingOldMessages.sumOf { it.content.length }
+        val shouldCompact = pendingOldMessages.isNotEmpty() &&
+            (valid.size >= COMPACT_AFTER_MESSAGES || pendingChars > 7000)
 
         if (shouldCompact) {
-            summary = buildSummary(summary, oldMessages)
-            prefs.edit().putString(SUMMARY_KEY, AiProvider.encryptLocal(summary)).apply()
+            summary = buildSummary(summary, pendingOldMessages)
+            prefs.edit()
+                .putString(SUMMARY_KEY, AiProvider.encryptLocal(summary))
+                .putInt("conversation_summarized_count_v1", recentStart)
+                .apply()
+            summarizedCount = recentStart
             compacted = true
         }
 
         val requestMessages = if (summary.isNotBlank()) {
-            trimRecent(recentMessages, MAX_RECENT_CHARS)
+            trimRecent(valid.drop(summarizedCount), MAX_RECENT_CHARS)
         } else {
             trimRecent(valid, MAX_RECENT_CHARS)
         }
@@ -60,7 +76,7 @@ object AiMemory {
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .remove(SUMMARY_KEY).apply()
+            .remove(SUMMARY_KEY).remove("conversation_summarized_count_v1").apply()
     }
 
     private fun buildSummary(previous: String, messages: List<AiChatMessage>): String {
