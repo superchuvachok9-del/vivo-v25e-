@@ -18,17 +18,16 @@ references, not runtime dependencies.
 - A provider-independent tool registry now defines `search_records`, `create_record`,
   `update_record`, and `delete_record`, including allowed arguments and confirmation policy.
 - Generic tool dispatch executes only validated read-only `search_records` calls.
-  Unknown arguments, invalid limits, unknown tools, and all write-tool dispatch attempts fail
-  closed. The chat search path and provider-native agent loop use this dispatcher rather than
-  calling storage directly.
-- The Chat Completions request loop now offers only `search_records` to providers using the
-  OpenAI-compatible protocol (OpenCode Zen is excluded pending protocol verification). The
-  model may call the local search tool only when the user's latest message explicitly asks
-  VITAL to consult saved personal records. It receives bounded record summaries under the
-  original provider call IDs, then produces a grounded natural-language answer. Empty search
-  queries are rejected. The loop is capped
-  at two tool rounds and four calls per response. Providers that explicitly reject tool
-  parameters are retried once without tools.
+  Unknown arguments, invalid limits, unknown tools, and write-tool execution attempts fail
+  closed. Provider-native write proposals use the separate encrypted staging path and never
+  call archive mutations during model execution.
+- The Chat Completions request loop exposes only tools matching the user's explicit latest
+  action intent to providers using the OpenAI-compatible protocol (OpenCode Zen is excluded
+  pending protocol verification). It supports local search plus confirmation-gated create,
+  update, and delete proposals. Tool results are returned under the original provider call IDs.
+  Empty search queries are rejected. Edit/delete require one unique fresh search match in the
+  current request. The loop is capped at two tool rounds and four calls per response. Providers
+  that explicitly reject tool parameters are retried once without tools.
 - Provider-native tool calling exposes only the action types explicitly requested in
   the user's latest message. `search_records` is read-only. `create_record`, `update_record`,
   and `delete_record` are validated and staged as encrypted pending actions; none of them
@@ -47,9 +46,9 @@ references, not runtime dependencies.
 - Local record search accepts explicit requests such as "найди мои записи о сне",
   "покажи записи про сон" or "отыщи мои данные".
 - Local record create, update, and delete operations are routed through `AiToolEngine`.
-  Library edits validate required fields and ISO dates; destructive deletion remains behind
-  an explicit confirmation dialog. These operations are not yet exposed as autonomous model
-  actions or natural-language chat commands.
+  Library edits validate required fields and ISO dates; model-proposed changes are previewed
+  in chat and require explicit confirmation. Destructive deletion remains behind that
+  confirmation boundary.
 - A pending save is never silently discarded when the user sends an unrelated message.
 - If contextual extraction fails or cloud consent is unavailable, VITAL does not save a raw
   transcript as if it were a meaningful note. It asks the user to clarify or enable the
@@ -63,12 +62,13 @@ references, not runtime dependencies.
    interpreter now returns no save action at all unless it detects an explicit save verb;
    ordinary measurements and wellbeing statements remain conversation-only.
 2. Cloud consent and consent to save a record are separate decisions.
-3. The model may suggest an action; Kotlin code validates and executes it.
-4. Deletion and edits must be explicit, targeted, and confirmed by the user.
+3. The model may propose an action; Kotlin validates and stages it. Only a separate local
+   confirmation handler may mutate the archive.
+4. Deletion and edits must be explicit, uniquely targeted, and confirmed by the user.
 5. An unreadable archive is an error, never an empty archive.
 6. Unknown dates, units, doses, frequencies, and other values remain unknown; they are not
    inferred to make a record look complete.
-7. A successful assistant message must follow a successful local storage result.
+7. An assistant may claim a write succeeded only after the local storage operation succeeds.
 
 ## Next implementation stages
 
