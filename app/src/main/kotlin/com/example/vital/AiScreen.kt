@@ -287,7 +287,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clickable {
                                         VitalBrain.saveAssistantNote(context, message.content)
-                                        notice = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием."
+                                            .onSuccess { notice = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием." }
+                                            .onFailure { notice = "Не удалось сохранить заметку: ${it.message ?: "ошибка архива"}" }
                                     }.padding(vertical = 5.dp)
                                 )
                             }
