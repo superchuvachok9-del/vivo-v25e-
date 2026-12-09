@@ -14,6 +14,9 @@ object HealthCommandInterpreter {
     private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да сохрани", "да запиши")
     private val no = setOf("нет", "не надо", "не сохраняй", "не записывай", "просто обсудим", "не нужно")
     private val negativeSaveIntent = Regex("(?iu)\\b(не\\s+(сохраняй|сохрани|записывай|запиши|записывать|сохранять)|не надо\\s+(сохранять|записывать))\\b")
+    // These requests refer to earlier conversation or ask for interpretation/structuring.
+    // They must reach the AI with dialogue context, never be flattened into a raw local note.
+    private val contextualSaveIntent = Regex("(?iu)\\b(это|этот|эту|такое|так|запомни|структурированн\\w*|по контексту|из переписки|из разговора)\\b")
 
     fun isYes(text: String): Boolean = normalize(text) in yes
     fun isNo(text: String): Boolean = normalize(text) in no
@@ -21,6 +24,9 @@ object HealthCommandInterpreter {
     fun detect(text: String): Detection? {
         if (negativeSaveIntent.containsMatchIn(text)) return null
         val explicit = saveVerb.containsMatchIn(text)
+        if (explicit && contextualSaveIntent.containsMatchIn(text) &&
+            !Regex("(?iu)\\b(мой вес|мой рост|пульс|давление|температура)\\b").containsMatchIn(text)
+        ) return null
         val record = parseKnownMetric(text) ?: if (explicit) noteRecord(text) else null
         return record?.let { Detection(it, explicit) }
     }
@@ -93,7 +99,7 @@ object HealthCommandInterpreter {
             listOf("анализ", "глюкоз", "холестерин", "гемоглобин", "ферритин", "результат").any { lower.contains(it) } -> "Лабораторный результат"
             listOf("съел", "съела", "выпил", "выпила", "завтрак", "обед", "ужин", "питани", "калори").any { lower.contains(it) } -> "Питание"
             listOf("сон", "спал", "спала", "самочувств", "болит", "симптом").any { lower.contains(it) } -> "Самочувствие"
-            listOf("вес", "рост", "давление", "пульс", "температур").any { lower.contains(it) } -> "Измерение"
+            Regex("(?iu)\\b(вес|рост|давление|пульс|температура)\\b").containsMatchIn(content) -> "Измерение"
             else -> "Другое"
         }
         val title = when (category) {
