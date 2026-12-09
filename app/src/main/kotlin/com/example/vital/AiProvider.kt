@@ -192,10 +192,19 @@ object AiProvider {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("conversation_v1").apply()
     }
 
-    fun hasCloudConsent(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CONSENT_KEY, false)
+    // Consent is scoped to the provider. Approval for one service must not
+    // silently authorize sending conversations to a different service.
+    fun hasCloudConsent(context: Context, providerId: String = load(context).providerId): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("external_ai_consent_v2_$providerId", false)
 
-    fun setCloudConsent(context: Context, allowed: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, allowed).apply()
+    fun setCloudConsent(
+        context: Context,
+        allowed: Boolean,
+        providerId: String = load(context).providerId
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("external_ai_consent_v2_$providerId", allowed).apply()
     }
 
     fun isConfigured(context: Context): Boolean {
