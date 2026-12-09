@@ -102,6 +102,7 @@ object HealthMemoryStore {
         }
         JSONObject()
             .put("app", "VITAL")
+            .put("schema_version", 1)
             .put("exported_at", java.time.Instant.now().toString())
             .put("records", records)
             .toString(2)
@@ -112,6 +113,7 @@ object HealthMemoryStore {
         require(json.length <= 5_000_000) { "Файл слишком большой для безопасного импорта (максимум 5 МБ)." }
         val root = JSONObject(json)
         require(root.optString("app") == "VITAL") { "Это не файл резервной копии VITAL." }
+        require(root.optInt("schema_version", 1) == 1) { "Версия резервной копии не поддерживается." }
         val array = root.optJSONArray("records")
             ?: throw IllegalArgumentException("В файле отсутствует список записей.")
         require(array.length() <= 10000) { "В архиве слишком много записей." }
