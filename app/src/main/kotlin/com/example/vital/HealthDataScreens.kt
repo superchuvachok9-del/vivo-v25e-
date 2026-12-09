@@ -556,7 +556,7 @@ fun ProfileScreen(modifier: Modifier) {
                 }
             },
             confirmButton = { TextButton(onClick = { showAiSettings = false }) { Text("Готово", color = VitalColors.mint) } },
-            dismissButton = { TextButton(onClick = { AiProvider.clearKey(context); apiKey = ""; providerMessage = "Ключ удалён с устройства." }) { Text("Удалить ключ", color = VitalColors.warning) } }
+            dismissButton = { TextButton(onClick = { AiProvider.deleteProviderConnections(context, selectedProviderId); apiKey = ""; model = ""; providerMessage = "Ключ и сохранённые подключения этого провайдера удалены."; }) { Text("Удалить ключ и подключения", color = VitalColors.warning) } }
         )
     }
 
