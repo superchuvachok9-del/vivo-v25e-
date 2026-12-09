@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -29,11 +31,19 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
+    var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
+    var showConsent by remember { mutableStateOf(false) }
+    var pendingConsentText by remember { mutableStateOf("") }
     val suggestions = listOf("Помоги понять результат анализа", "Что важно знать о витамине D?", "Как проверить совместимость препаратов?", "Какие вопросы задать врачу?")
 
     fun sendMessage(raw: String) {
         val text = raw.trim()
         if (text.isEmpty() || busy) return
+        if (!cloudConsent) {
+            pendingConsentText = text
+            showConsent = true
+            return
+        }
         val settings = AiProvider.load(context)
         if (settings.apiKey.isBlank() || settings.model.isBlank()) {
             error = "Сначала настрой AI-провайдера: Профиль → AI-провайдер."
@@ -128,7 +138,34 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     Text(if (busy) "·" else "↑", color = if (question.isBlank() || busy) VitalColors.textMuted else Color.White, fontSize = 22.sp)
                 }
             }
-            Text(if (configured) "Ответы выбранной модели · проверяй важные медицинские решения со специалистом" else "Подключи модель в Профиле → AI-провайдер", color = VitalColors.textMuted, fontSize = 8.sp)
+            Text(if (configured) "Сообщения отправляются выбранному AI-провайдеру · проверяй медицинские решения со специалистом" else "Подключи модель в Профиле → AI-провайдер", color = VitalColors.textMuted, fontSize = 8.sp)
+            if (cloudConsent) Text("Отозвать согласие на отправку", color = VitalColors.warning, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false); cloudConsent = false }.padding(vertical = 3.dp))
         }
+    }
+    if (showConsent) {
+        AlertDialog(
+            onDismissRequest = { showConsent = false },
+            containerColor = VitalColors.surface,
+            title = { Text("Отправить сообщение внешнему AI?", color = VitalColors.textPrimary) },
+            text = {
+                Text(
+                    "Текст сообщения и ограниченная часть недавней переписки будут отправлены выбранному AI-провайдеру. Он обрабатывает их по собственной политике конфиденциальности. Медицинские записи VITAL автоматически не прикрепляются. Не отправляй данные, передачу которых не принимаешь. Согласие можно отозвать в любой момент.",
+                    color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AiProvider.setCloudConsent(context, true)
+                    cloudConsent = true
+                    showConsent = false
+                    val pending = pendingConsentText
+                    pendingConsentText = ""
+                    sendMessage(pending)
+                }) { Text("Разрешить и отправить", color = VitalColors.mint) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConsent = false; pendingConsentText = "" }) { Text("Не отправлять", color = VitalColors.textSecondary) }
+            }
+        )
     }
 }
