@@ -174,6 +174,7 @@ object AiProvider {
         settings: AiProviderSettings,
         history: List<AiChatMessage>,
         contextSummary: String = "",
+        healthContext: String = "",
         callback: (Result<String>) -> Unit
     ) {
         Thread {
@@ -197,6 +198,14 @@ object AiProvider {
                         "КОНТЕКСТ ИЗ ПРЕДЫДУЩЕЙ ПЕРЕПИСКИ (краткая локальная сводка; это не подтверждённые медицинские факты):\\n" +
                             contextSummary.take(2800) +
                             "\\nИспользуй как вспомогательный контекст. Если сведения противоречат текущему сообщению, уточни у пользователя."
+                    ))
+                }
+                if (healthContext.isNotBlank()) {
+                    messages.put(JSONObject().put("role", "system").put(
+                        "content",
+                        "РАЗРЕШЁННЫЙ ПОЛЬЗОВАТЕЛЕМ КОНТЕКСТ HEALTH MEMORY:\\n" +
+                            healthContext.take(3500) +
+                            "\\nНе считай эти записи независимо проверенными медицинскими фактами. Сохраняй даты, единицы и неопределённость."
                     ))
                 }
                 val boundedHistory = trimHistory(history, 9000, 8)
