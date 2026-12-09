@@ -27,7 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -> Unit, onOpenProfile: () -> Unit) {
     val context = LocalContext.current
-    val healthRecords = remember { HealthMemoryStore.load(context) }
+    val archiveRead = remember { HealthMemoryStore.loadResult(context) }
+    val healthRecords = archiveRead.getOrDefault(emptyList())
     val measurementCount = healthRecords.count { it.category.contains("Измерение", ignoreCase = true) }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 20.dp),
@@ -35,6 +36,10 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -
         contentPadding = PaddingValues(top = 18.dp, bottom = 34.dp)
     ) {
         item { BrandHeader(onOpenProfile) }
+
+        if (archiveRead.isFailure) item {
+            Text("Архив здоровья временно недоступен. Существующие записи не считаются пустыми и не изменены. Открой раздел «Данные» для подробностей.", Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .3f), RoundedCornerShape(14.dp)).padding(13.dp), color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+        }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
