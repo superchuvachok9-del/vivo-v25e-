@@ -56,6 +56,27 @@ and installing a debug build.
 - [ ] Attempt search_records with an empty query. Expected: rejected; no record listing.
 - [ ] Verify ordinary chat works when tools are disabled for the provider.
 
+## Action proposal and confirmation
+
+- [ ] Ask "запиши это" after a clear prior conversation. Expected: a structured create
+      proposal is prepared; no archive write occurs before confirmation.
+- [ ] Ask to create a record with missing title/category/details. Expected: proposal rejected
+      or model asks for clarification; no empty record is staged.
+- [ ] Ask to update a named saved record. Expected: model searches locally, selects an exact
+      record ID, stages a preview, and does not change the archive before confirmation.
+- [ ] Ask to delete a named saved record. Expected: exact target is found and previewed;
+      archive remains unchanged until explicit confirmation.
+- [ ] Confirm a create/update/delete proposal with "да". Expected: only the staged action runs.
+- [ ] Decline a proposal with "нет". Expected: proposal is discarded and archive is unchanged.
+- [ ] Restart the app with an action pending. Expected: encrypted proposal is restored and
+      confirmation remains available.
+- [ ] Try a second write action while one is pending. Expected: no second proposal overwrites it.
+- [ ] Send negated requests such as "не удаляй запись" or "не сохраняй". Expected: the
+      corresponding write tool is not exposed.
+- [ ] Send an unrelated message while an action is pending. Expected: VITAL asks to resolve
+      the existing proposal before continuing.
+- [ ] Simulate a local archive read failure. Expected: no proposal can overwrite or mutate data.
+
 ## Confirmation recovery and idempotency
 
 - [ ] Create a contextual draft, close/reopen the app, and verify that the draft is restored.
