@@ -33,10 +33,12 @@ references, not runtime dependencies.
   the user's latest message. `search_records` is read-only. `create_record`, `update_record`,
   and `delete_record` are validated and staged as encrypted pending actions; none of them
   mutates the archive during model execution.
-- Update/delete require a preceding local search and an exact existing record ID. The pending
-  action stores a snapshot and stable record identity. The chat previews the proposed change
-  or deletion and requires an explicit yes/no response. Confirmation applies the action locally;
-  cancellation removes only the pending proposal.
+- Update/delete require a preceding local search in the current request and an exact existing
+  record ID. The pending action stores the original snapshot and stable record identity. If the
+  record changes between proposal and confirmation, VITAL rejects the stale action and asks for
+  a fresh proposal. The chat previews the proposed change or deletion and requires an explicit
+  yes/no response. Confirmation applies the action locally; cancellation removes only the
+  pending proposal.
 - Pending actions survive process restarts. Create/update are idempotent by stable record ID;
   a retry of an already-completed delete is treated as success when the target is absent.
 - The model response type can return both final text and the pending action so the UI can
