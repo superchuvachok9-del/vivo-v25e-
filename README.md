@@ -49,7 +49,12 @@ Implemented:
 - Health overview uses actual entered measurements; numeric trends are plotted only when at least two records share the same measurement title and unit. Non-numeric values such as blood pressure fractions are not misrepresented as a single numeric series.
 - Home dashboard counts and latest-record summary are based on the user's actual saved records, not sample statistics.
 - Assistant replies can be explicitly saved by the user into the personal library as unverified notes.
+- Local command interpreter for common health facts: weight, height, temperature, pulse, blood pressure and selected first-person wellbeing phrases.
+- A fact mentioned without a save command is never written immediately. For supported facts, VITAL asks whether the user wants it saved; a pending confirmation is restored after reopening the app.
+- Explicit commands such as “запиши мой вес 80 кг” create a local record without requiring a cloud request. The record is marked unverified and can be edited or deleted.
+- Explicitly saved free-text notes are categorized into medication, lab, nutrition, wellbeing or general notes when recognizable.
 - Encrypted local health record storage.
+- JSON export of the health-record library through Android's share sheet, and a confirmed action to delete all health records.
 - Separate opt-in before verified health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
 - In-chat provider, API key and model configuration.
@@ -60,8 +65,9 @@ Not implemented yet:
 - Multi-model orchestration / verifier agents.
 - Dedicated adapters for non-Chat-Completions APIs.
 - Medical research/search with cited authoritative sources.
-- Automatic extraction of health facts from conversations and a richer longitudinal clinical data model.
+- Broad semantic extraction of arbitrary health facts from free-form conversations; the current local parser intentionally supports only common measurements and selected wellbeing phrases.
 - Conflict resolution and correction history for health records.
+- Theme, language and region switching (the profile currently identifies these as unfinished instead of presenting dead controls).
 - Robust model fallback and provider quota-aware routing.
 - Automated build and device validation.
 
