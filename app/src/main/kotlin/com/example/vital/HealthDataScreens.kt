@@ -612,8 +612,21 @@ fun ProfileScreen(modifier: Modifier) {
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
-                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                val stream = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("Не удалось прочитать выбранный файл.")
+                val json = stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val buffer = CharArray(8192)
+                    val output = StringBuilder()
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        if (output.length + count > 5_000_000) {
+                            throw IllegalArgumentException("Файл слишком большой для безопасного импорта (максимум 5 МБ).")
+                        }
+                        output.append(buffer, 0, count)
+                    }
+                    output.toString()
+                }
                 HealthMemoryStore.importJsonResult(context, json).getOrThrow()
             }.onSuccess { added ->
                 profileNotice = "Импорт завершён. Добавлено записей: $added. Совпадающие ID не перезаписывались."
