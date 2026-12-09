@@ -165,7 +165,20 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
     var recordPendingDelete by remember { mutableStateOf<HealthRecord?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
-    val filteredRecords = if (selectedCategoryFilter == "Все") records else records.filter { it.category == selectedCategoryFilter }
+    var searchQuery by remember { mutableStateOf("") }
+    var newestFirst by remember { mutableStateOf(true) }
+    val availableCategories = remember(records) {
+        (listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое") + records.map { it.category })
+            .filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val filteredRecords = records
+        .filter { selectedCategoryFilter == "Все" || it.category == selectedCategoryFilter }
+        .filter {
+            val q = searchQuery.trim()
+            q.isBlank() || listOf(it.title, it.value, it.unit, it.notes, it.category, it.source, it.date)
+                .any { field -> field.contains(q, ignoreCase = true) }
+        }
+        .let { list -> if (newestFirst) list.sortedByDescending { it.date } else list.sortedBy { it.date } }
     LaunchedEffect(initialCategory) {
         if (initialCategory != null) {
             chosen = initialCategory
@@ -221,7 +234,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(listOf("Все", "Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Заметка о самочувствии", "Питание", "Другое")) { category ->
+                items(listOf("Все") + availableCategories) { category ->
                     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (selectedCategoryFilter == category) VitalColors.mint else VitalColors.surface)
                         .clickable { selectedCategoryFilter = category }.padding(horizontal = 11.dp, vertical = 8.dp)) {
                         Text(category, color = if (selectedCategoryFilter == category) Color.White else VitalColors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
@@ -229,8 +242,23 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                 }
             }
         }
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Поиск по личной библиотеке") },
+                placeholder = { Text("Название, значение, заметка, дата…") },
+                shape = RoundedCornerShape(15.dp)
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${filteredRecords.size} из ${records.size} записей", Modifier.weight(1f), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(if (newestFirst) "Сначала новые ↓" else "Сначала старые ↑", Modifier.clickable { newestFirst = !newestFirst }.padding(8.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+            }
+        }
         if (filteredRecords.isEmpty()) {
-            item { EmptyState("Здесь пока чисто", "Добавь первую запись. Она сохранится локально и будет доступна для твоей личной истории.") }
+            item { EmptyState(if (records.isEmpty()) "Здесь пока чисто" else "Ничего не найдено", if (records.isEmpty()) "Добавь первую запись. Она сохранится локально и будет доступна для твоей личной истории." else "Измени поисковый запрос или выбери другую категорию.") }
         } else {
             items(filteredRecords, key = { it.id }) { record ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(VitalColors.surface)
@@ -324,12 +352,16 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                         androidx.compose.material3.Checkbox(checked = recordVerified, onCheckedChange = { recordVerified = it })
                         Text("Я проверил данные — они верны", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
+                    if (recordDate.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isFailure) {
+                        Text("Укажи существующую дату в формате ГГГГ-ММ-ДД.", color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Запись хранится локально в зашифрованном виде. В AI она попадёт только после отдельного разрешения и только если отмечена как проверенная.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (chosen.isNotBlank() && recordTitle.isNotBlank()) {
+                    val validDate = runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess
+                    if (chosen.isNotBlank() && recordTitle.isNotBlank() && validDate) {
                         val updatedRecord = editingRecord?.copy(
                             category = chosen,
                             title = recordTitle.trim(),
@@ -362,7 +394,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                             }
                             .onFailure { storageError = it.message ?: "Не удалось сохранить запись." }
                     }
-                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank() && storageError.isBlank()) { Text("Сохранить", color = VitalColors.mint) }
+                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess && storageError.isBlank()) { Text("Сохранить", color = VitalColors.mint) }
             },
             dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
