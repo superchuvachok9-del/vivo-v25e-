@@ -45,6 +45,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var showNewChatConfirm by remember { mutableStateOf(false) }
     val chatListState = rememberLazyListState()
     val pendingLoadResult = remember { AiToolEngine.loadPending(context) }
+    val pendingActionLoadResult = remember { AiToolEngine.loadPendingAction(context) }
     var notice by remember {
         mutableStateOf(
             pendingLoadResult.exceptionOrNull()?.let {
@@ -54,6 +55,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     }
     // Never let a new draft overwrite an older draft that could not be decrypted.
     var pendingDraftBlocked by remember { mutableStateOf(pendingLoadResult.isFailure) }
+    var pendingActionBlocked by remember { mutableStateOf(pendingActionLoadResult.isFailure) }
+    var pendingAction by remember { mutableStateOf(pendingActionLoadResult.getOrNull()) }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
     var activeProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
@@ -128,9 +131,76 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         settingsMessage = "Подключение сохранено. Его можно выбрать в списке выше."
     }
 
+    fun actionPreview(action: VitalPendingAction): String = buildString {
+        append(action.summary).append("\n\n")
+        val record = action.record
+        if (action.name == "delete_record") {
+            append("Будет удалена запись:\n")
+            append(record.title).append(" · ").append(record.category)
+        } else {
+            append(if (action.name == "create_record") "Новая запись:\n" else "Предлагаемое содержимое записи:\n")
+            append(record.title).append("\nКатегория: ").append(record.category)
+            if (record.value.isNotBlank()) append("\nЗначение: ").append(record.value).append(" ").append(record.unit)
+            if (record.date.isNotBlank()) append("\nДата: ").append(record.date)
+            if (record.notes.isNotBlank()) append("\n\n").append(record.notes)
+        }
+        append("\n\nАрхив пока не изменён. Подтвердить действие? Ответь «да» или «нет».")
+    }
+
     fun sendMessage(raw: String, retry: Boolean = false) {
         val text = raw.trim()
         if (text.isEmpty() || busy) return
+
+        // Model-proposed create/update/delete actions are always confirmed locally.
+        val actionToConfirm = pendingAction
+        if (actionToConfirm != null && HealthCommandInterpreter.isYes(text)) {
+            messages.add(AiChatMessage("user", text))
+            AiToolEngine.confirmPendingAction(context).onSuccess { result ->
+                val completed = when (result.name) {
+                    "create_record" -> "Создал запись «${result.record?.title.orEmpty()}» в разделе «Данные»."
+                    "update_record" -> "Обновил запись «${result.record?.title.orEmpty()}»."
+                    "delete_record" -> "Удалил выбранную запись из локальной библиотеки."
+                    else -> "Действие выполнено."
+                }
+                messages.add(AiChatMessage("assistant", completed))
+                pendingAction = null
+                notice = "Подтверждённое действие выполнено локально."
+            }.onFailure {
+                messages.add(AiChatMessage("assistant", "Не удалось выполнить действие: ${it.message ?: "ошибка локального архива"}. Данные не изменены; черновик оставлен для повторной попытки."))
+                notice = "Действие не выполнено."
+            }
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
+        if (actionToConfirm != null && HealthCommandInterpreter.isNo(text)) {
+            messages.add(AiChatMessage("user", text))
+            AiToolEngine.discardPendingAction(context).onSuccess {
+                messages.add(AiChatMessage("assistant", "Действие отменено. Локальные записи не изменены."))
+                pendingAction = null
+                notice = "Черновик действия отменён."
+            }.onFailure {
+                messages.add(AiChatMessage("assistant", "Не удалось отменить черновик: ${it.message ?: "ошибка хранилища"}."))
+            }
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
+        if (actionToConfirm != null) {
+            messages.add(AiChatMessage("user", text))
+            messages.add(AiChatMessage("assistant",
+                "Есть неподтверждённое действие: ${actionToConfirm.summary} Сначала ответь «да» для выполнения или «нет» для отмены."))
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
+        if (pendingActionBlocked && AiToolEngine.requestedModelActions(text).any { it != "search_records" }) {
+            messages.add(AiChatMessage("user", text))
+            messages.add(AiChatMessage("assistant", "Не могу подготовить новое действие: предыдущий черновик не удалось восстановить. Я не буду рисковать потерей данных."))
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
 
         // Pending confirmation is handled locally; no cloud request is needed.
         val pending = pendingHealthSave
@@ -304,6 +374,13 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             return
         }
 
+        if (pendingDraftBlocked && AiToolEngine.requestedModelActions(text).any { it == "create_record" }) {
+            messages.add(AiChatMessage("user", text))
+            messages.add(AiChatMessage("assistant", "Не могу создать новый черновик: предыдущий черновик не удалось восстановить. Сначала нужно восстановить доступ к локальному хранилищу."))
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
         val settings = AiProvider.load(context)
         activeProviderId = settings.providerId
         cloudConsent = AiProvider.hasCloudConsent(context, settings.providerId)
@@ -339,8 +416,14 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             brainContext.conversation.summary,
             brainContext.conversation.healthContext
         ) { result ->
-            result.onSuccess {
-                messages.add(AiChatMessage("assistant", it))
+            result.onSuccess { reply ->
+                var responseText = reply.text
+                reply.pendingAction?.let { staged ->
+                    pendingAction = staged
+                    responseText = responseText.trimEnd() + "\n\n" + actionPreview(staged)
+                    notice = "Черновик действия подготовлен. Данные ещё не изменены."
+                }
+                messages.add(AiChatMessage("assistant", responseText))
                 AiProvider.saveConversation(context, messages)
                 usageStats = AiProvider.loadUsage(context)
                 lastFailedPrompt = null
