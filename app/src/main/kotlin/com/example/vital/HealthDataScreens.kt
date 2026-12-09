@@ -142,11 +142,12 @@ private fun HealthStat(modifier: Modifier, title: String, value: String, detail:
 }
 
 @Composable
-fun DataScreen(modifier: Modifier) {
+fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCategoryConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     var records by remember { mutableStateOf(HealthMemoryStore.load(context)) }
-    var showAdd by remember { mutableStateOf(false) }
-    var chosen by remember { mutableStateOf("") }
+    var showAdd by remember { mutableStateOf(initialCategory != null) }
+    var chosen by remember { mutableStateOf(initialCategory ?: "") }
+
     var recordTitle by remember { mutableStateOf("") }
     var recordValue by remember { mutableStateOf("") }
     var recordUnit by remember { mutableStateOf("") }
@@ -156,6 +157,13 @@ fun DataScreen(modifier: Modifier) {
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
     val filteredRecords = if (selectedCategoryFilter == "Все") records else records.filter { it.category == selectedCategoryFilter }
+    LaunchedEffect(initialCategory) {
+        if (initialCategory != null) {
+            chosen = initialCategory
+            showAdd = true
+            onInitialCategoryConsumed()
+        }
+    }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
