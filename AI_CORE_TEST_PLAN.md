@@ -62,10 +62,15 @@ and installing a debug build.
       proposal is prepared; no archive write occurs before confirmation.
 - [ ] Ask to create a record with missing title/category/details. Expected: proposal rejected
       or model asks for clarification; no empty record is staged.
-- [ ] Ask to update a named saved record. Expected: model searches locally, selects an exact
-      record ID, stages a preview, and does not change the archive before confirmation.
-- [ ] Ask to delete a named saved record. Expected: exact target is found and previewed;
-      archive remains unchanged until explicit confirmation.
+- [ ] Ask to update a named saved record. Expected: model searches locally, requires one
+      unique match and its exact ID, stages a before/after preview, and does not change the
+      archive before confirmation.
+- [ ] Ask to delete a named saved record. Expected: exact target is found uniquely and
+      previewed; archive remains unchanged until explicit confirmation.
+- [ ] Search for a generic term that returns multiple records, then request update/delete.
+      Expected: no action is staged; VITAL asks the user to narrow the target.
+- [ ] Try to update/delete using an ID from old chat history without a fresh search in the
+      current request. Expected: rejected without staging.
 - [ ] Confirm a create/update/delete proposal with "да". Expected: only the staged action runs.
 - [ ] Decline a proposal with "нет". Expected: proposal is discarded and archive is unchanged.
 - [ ] Restart the app with an action pending. Expected: encrypted proposal is restored and
