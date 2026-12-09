@@ -37,8 +37,8 @@ Providers or model families requiring Responses, Anthropic Messages, custom head
 Implemented:
 - VITAL system instructions for medical caution, uncertainty, privacy and source honesty.
 - Explicit consent before sending chat content to an external provider.
-- Local encrypted chat transcript (last 80 messages).
-- Local extractive conversation summary. When a conversation grows, older turns are compacted into a short summary while the newest turns remain verbatim.
+- Local encrypted chat transcript (last 300 messages).
+- Incremental local extractive conversation summary. Newly aged turns are compacted once, while the newest turns remain verbatim.
 - Bounded request context to reduce repeated token use.
 - Structured local health records with category, title, value, unit, date, notes/source and user verification flag.
 - Health records can be edited or deleted without creating duplicate entries.
@@ -46,9 +46,11 @@ Implemented:
 - Separate opt-in before verified health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
 - In-chat provider, API key and model configuration.
+- Up to 20 saved AI connection profiles with locally encrypted credentials; switching profiles restores provider, model and key.
+- One shared conversation across model switches: the next model receives the prior chat transcript and compacted context, with instructions to treat previous model replies as context rather than unquestionable facts.
 
 Not implemented yet:
-- Multiple saved provider profiles and multi-model orchestration / verifier agents.
+- Multi-model orchestration / verifier agents.
 - Dedicated adapters for non-Chat-Completions APIs.
 - Medical research/search with cited authoritative sources.
 - Automatic extraction of health facts from conversations and a richer longitudinal clinical data model.
