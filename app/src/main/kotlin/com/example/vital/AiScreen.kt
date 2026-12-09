@@ -147,7 +147,41 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         if (pending != null) pendingHealthSave = null
 
         val detected = HealthCommandInterpreter.detect(text, messages.toList())
-        if (detected != null) {
+        if (detected?.requiresAiExtraction == true && cloudConsent) {
+            val settings = AiProvider.load(context)
+            if (settings.apiKey.isNotBlank() && settings.model.isNotBlank()) {
+                messages.add(AiChatMessage("user", text))
+                onQuestionChange("")
+                error = ""
+                notice = "VITAL анализирует контекст и готовит черновик записи…"
+                busy = true
+                val extractionHistory = messages.toList().dropLast(1)
+                AiProvider.extractStructuredRecordDraft(settings, extractionHistory, text) { result ->
+                    busy = false
+                    result.onSuccess { record ->
+                        pendingHealthSave = record
+                        val draft = buildString {
+                            append("Подготовил структурированную запись по нашей переписке. Проверь, всё ли верно.\\n\\n")
+                            append("**").append(record.title).append("**\\n")
+                            append("Категория: ").append(record.category).append("\\n")
+                            if (record.value.isNotBlank()) append("Значение: ").append(record.value).append(" ").append(record.unit).append("\\n")
+                            if (record.date.isNotBlank()) append("Дата: ").append(record.date).append("\\n")
+                            append("\\n").append(record.notes)
+                            append("\\n\\nСохранить в разделе «Данные»? Ответь «да» или «нет».")
+                        }
+                        messages.add(AiChatMessage("assistant", draft))
+                        notice = "Черновик готов. Данные ещё не сохранены."
+                    }.onFailure { failure ->
+                        messages.add(AiChatMessage("assistant",
+                            "Не смог уверенно составить запись по контексту: ${failure.message ?: "недостаточно информации"}. Уточни, что именно нужно сохранить, и я попробую снова. Ничего не сохранено."))
+                        notice = "Запись не создана — требуется уточнение."
+                    }
+                    AiProvider.saveConversation(context, messages)
+                }
+                return
+            }
+        }
+        if (detected != null && !detected.requiresAiExtraction) {
             messages.add(AiChatMessage("user", text))
             onQuestionChange("")
             if (detected.explicitSave) {
