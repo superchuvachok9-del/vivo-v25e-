@@ -280,6 +280,92 @@ object AiProvider {
             .apply()
     }
 
+    /**
+     * Uses the currently selected model to turn a context-dependent save request
+     * into a structured, reviewable draft. This never writes to Health Memory.
+     */
+    fun extractStructuredRecordDraft(
+        settings: AiProviderSettings,
+        history: List<AiChatMessage>,
+        command: String,
+        callback: (Result<HealthRecord>) -> Unit
+    ) {
+        Thread {
+            val result = runCatching {
+                require(settings.endpoint.startsWith("https://")) { "Для безопасности используй HTTPS endpoint." }
+                require(settings.apiKey.isNotBlank() && settings.model.isNotBlank()) { "Сначала подключи AI-модель." }
+                val contextText = history.takeLast(12)
+                    .filter { it.role == "user" || it.role == "assistant" }
+                    .joinToString("\\n") { "${it.role.uppercase()}: ${it.content}" }
+                    .takeLast(9000)
+                val system = """Ты извлекаешь структурированные личные записи из переписки. Верни только один JSON-объект без Markdown и пояснений.
+Схема: {"title":"...","category":"...","value":"...","unit":"...","date":"YYYY-MM-DD или пустая строка","notes":"..."}.
+Используй только явно присутствующие в переписке сведения. Не додумывай название средства, назначение, дозировку, способ применения, даты, частоту или расписание. Если они неизвестны, оставь поле пустым и укажи это в notes. Не преобразуй совет ассистента в факт пользователя: различай планы пользователя, фактическое применение и рекомендации. Категория должна быть короткой и понятной (например: Препарат или средство, Питание, Самочувствие, Сон и режим, Активность, Личная заметка). В notes структурируй известное: суть, частоту/режим, способ применения, дозировку и важные ограничения — только если они действительно указаны. Не включай в запись саму команду «запиши это» как содержание. Если по контексту нельзя уверенно определить предмет записи, верни {"error":"Нужно уточнить, что именно сохранить."}. Дата должна быть ISO только если дата явно известна; иначе пустая строка."""
+                val payloadMessages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", system))
+                    .put(JSONObject().put("role", "user").put(
+                        "content",
+                        "КОНТЕКСТ ПЕРЕПИСКИ:\\n$contextText\\n\\nКОМАНДА ПОЛЬЗОВАТЕЛЯ:\\n$command"
+                    ))
+                val payload = JSONObject()
+                    .put("model", settings.model)
+                    .put("messages", payloadMessages)
+                    .put("max_tokens", 1200)
+                    .put("temperature", 0.1)
+                val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
+                val root = try {
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
+                    JSONObject(readBody(conn))
+                } finally {
+                    conn.disconnect()
+                }
+                val content = root.optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.opt("content")
+                val raw = when (content) {
+                    is String -> content.trim()
+                    is JSONArray -> buildString {
+                        for (i in 0 until content.length()) {
+                            val part = content.optJSONObject(i) ?: continue
+                            if (part.optString("type") == "text" || part.optString("type") == "output_text") {
+                                append(part.optString("text"))
+                            }
+                        }
+                    }.trim()
+                    else -> ""
+                }
+                require(raw.isNotBlank() && raw != "null") { "Модель не вернула структурированную запись. Попробуй сформулировать команду иначе." }
+                val jsonText = raw.substring(raw.indexOf('{').takeIf { it >= 0 } ?: 0,
+                    (raw.lastIndexOf('}') + 1).takeIf { it > 0 } ?: raw.length)
+                val parsed = JSONObject(jsonText)
+                if (parsed.has("error")) throw IllegalArgumentException(parsed.optString("error"))
+                val title = parsed.optString("title").trim()
+                val category = parsed.optString("category").trim()
+                val notes = parsed.optString("notes").trim()
+                require(title.isNotBlank() && category.isNotBlank() && notes.isNotBlank()) {
+                    "Не удалось уверенно определить содержание записи. Уточни, что именно нужно сохранить."
+                }
+                val date = parsed.optString("date").trim()
+                require(date.isBlank() || runCatching { java.time.LocalDate.parse(date) }.isSuccess) {
+                    "Модель вернула некорректную дату. Запись не создана."
+                }
+                HealthRecord(
+                    category = category.take(60),
+                    title = title.take(120),
+                    value = parsed.optString("value").takeIf { it != "null" }?.trim().orEmpty().take(120),
+                    unit = parsed.optString("unit").takeIf { it != "null" }?.trim().orEmpty().take(40),
+                    date = date,
+                    notes = notes.take(4000),
+                    source = "Структурировано AI из контекста переписки; требует проверки пользователя",
+                    verified = false
+                )
+            }
+            main.post { callback(result) }
+        }.start()
+    }
+
     fun send(
         context: Context,
         settings: AiProviderSettings,
