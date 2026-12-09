@@ -47,7 +47,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
                         Text("Твой личный\nAI-помощник", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineMedium)
                         Text("Разбирай анализы, препараты и медицинскую информацию.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
-                    AiOrb(size = 82.dp)
+                    AiOrb(orbSize = 82.dp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Открыть VITAL AI", color = VitalColors.violet, style = MaterialTheme.typography.labelLarge)
