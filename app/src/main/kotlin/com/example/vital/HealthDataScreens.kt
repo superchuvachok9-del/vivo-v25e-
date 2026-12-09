@@ -693,6 +693,7 @@ fun ProfileScreen(modifier: Modifier) {
                 }
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
+                Text("Резервная копия JSON не зашифрована. Сохраняй файл в приватном месте и не отправляй его посторонним.", Modifier.padding(bottom = 10.dp), color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (profileNotice.isNotBlank()) item { Text(profileNotice, color = VitalColors.success, style = MaterialTheme.typography.bodySmall) }
