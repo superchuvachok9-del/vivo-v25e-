@@ -239,7 +239,9 @@ private fun LibraryTypeRow(title: String, detail: String, tint: Color, onClick: 
 fun ProfileScreen(modifier: Modifier) {
     val context = LocalContext.current
     val saved = remember { AiProvider.load(context) }
-    var endpoint by remember { mutableStateOf(saved.endpoint) }
+    var selectedProviderId by remember { mutableStateOf(saved.providerId) }
+    val endpoint = AiProvider.endpointFor(selectedProviderId)
+    var providerMenu by remember { mutableStateOf(false) }
     var model by remember { mutableStateOf(saved.model) }
     var apiKey by remember { mutableStateOf(saved.apiKey) }
     var showAiSettings by remember { mutableStateOf(false) }
@@ -279,7 +281,7 @@ fun ProfileScreen(modifier: Modifier) {
                     Text(if (AiProvider.isConfigured(context)) "ПОДКЛЮЧЕНО" else "НАСТРОИТЬ", color = if (AiProvider.isConfigured(context)) VitalColors.success else VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Подключение нейросети", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                Text(if (AiProvider.isConfigured(context)) "Модель: ${AiProvider.load(context).model}" else "Укажи API-адрес, ключ и выбери модель. Ключ хранится зашифрованным на устройстве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(if (AiProvider.isConfigured(context)) "Модель: ${AiProvider.load(context).model}" else "Выбери сервис, добавь ключ и модель. Ключ хранится зашифрованным на устройстве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("Открыть настройки  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -302,25 +304,57 @@ fun ProfileScreen(modifier: Modifier) {
             title = { Text("AI-провайдер", color = VitalColors.textPrimary) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Совместимый с OpenAI Chat Completions API провайдер. Используй HTTPS.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API endpoint") }, singleLine = true)
+                    Text("Выбери сервис, вставь ключ — адрес подключения VITAL настроит автоматически.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("AI-ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Box {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
+                                .clickable { providerMenu = true }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(AiProvider.providers.firstOrNull { it.id == selectedProviderId }?.name ?: "OpenRouter", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text("Нажми, чтобы сменить сервис", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
+                            AiProvider.providers.forEach { provider ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(provider.name) },
+                                    onClick = {
+                                        selectedProviderId = provider.id
+                                        model = ""
+                                        models = emptyList()
+                                        showModels = false
+                                        providerMessage = ""
+                                        providerMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API-ключ") }, singleLine = true, placeholder = { Text("Вставь свой ключ") })
-                    OutlinedTextField(value = model, onValueChange = { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Модель") }, singleLine = true, placeholder = { Text("Например, gpt-4o-mini") })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("МОДЕЛЬ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (model.isBlank()) "Модель не выбрана" else model, Modifier.weight(1f), color = if (model.isBlank()) VitalColors.textMuted else VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = {
                             loadingModels = true
                             providerMessage = ""
-                            AiProvider.fetchModels(context, AiProviderSettings(endpoint, model, apiKey)) { result ->
+                            AiProvider.fetchModels(context, AiProviderSettings(endpoint, model, apiKey, selectedProviderId)) { result ->
                                 loadingModels = false
-                                result.onSuccess { models = it; showModels = true; providerMessage = if (it.isEmpty()) "Список моделей пуст." else "Выбери модель ниже." }
+                                result.onSuccess { models = it; showModels = true; providerMessage = if (it.isEmpty()) "Сервис не вернул список моделей." else "Выбери модель из списка." }
                                     .onFailure { providerMessage = it.message ?: "Не удалось получить модели." }
                             }
-                        }, enabled = !loadingModels) { Text(if (loadingModels) "Загрузка…" else "Загрузить модели") }
+                        }, enabled = !loadingModels && apiKey.isNotBlank()) { Text(if (loadingModels) "Загрузка…" else "Загрузить") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
-                            if (endpoint.startsWith("https://") && model.isNotBlank() && apiKey.isNotBlank()) {
-                                AiProvider.save(context, AiProviderSettings(endpoint, model, apiKey))
+                            if (model.isNotBlank() && apiKey.isNotBlank()) {
+                                AiProvider.save(context, AiProviderSettings(endpoint, model, apiKey, selectedProviderId))
+                                configured = true
                                 providerMessage = "Настройки сохранены."
-                            } else providerMessage = "Заполни HTTPS endpoint, ключ и модель."
+                            } else providerMessage = "Вставь API-ключ и выбери модель."
                         }) { Text("Сохранить") }
                     }
                     if (showModels && models.isNotEmpty()) {
@@ -333,7 +367,7 @@ fun ProfileScreen(modifier: Modifier) {
                         }
                     }
                     if (providerMessage.isNotBlank()) Text(providerMessage, color = if (providerMessage.contains("сохранены")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
-                    Text("Ключ шифруется Android Keystore и хранится локально. Не вставляй ключи в публичные репозитории. Запросы отправляются напрямую выбранному API-провайдеру.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Ключ шифруется Android Keystore и хранится локально. Запросы отправляются напрямую выбранному сервису. Не вставляй ключи в публичные репозитории.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { showAiSettings = false }) { Text("Готово", color = VitalColors.mint) } },
