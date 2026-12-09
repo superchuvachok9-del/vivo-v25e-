@@ -71,7 +71,7 @@ object HealthMemoryStore {
         if (verified.isEmpty()) return ""
         val out = StringBuilder("ПОДТВЕРЖДЁННЫЕ ПОЛЬЗОВАТЕЛЕМ ЗАПИСИ ИЗ ЛОКАЛЬНОЙ HEALTH MEMORY. Это введённые пользователем сведения, не независимая медицинская проверка. Учитывай дату, единицы и источник; не делай выводов о причинности:")
         verified.forEach { r ->
-            val line = "\\n• ${r.date.ifBlank { "Дата не указана" }} | ${r.category} | ${r.title}: ${r.value} ${r.unit}. ${r.notes} Источник: ${r.source}. Подтверждено пользователем."
+            val line = "\n• ${r.date.ifBlank { "Дата не указана" }} | ${r.category} | ${r.title}: ${r.value} ${r.unit}. ${r.notes} Источник: ${r.source}. Подтверждено пользователем."
             if (out.length + line.length > maxChars) return@forEach
             out.append(line)
         }
