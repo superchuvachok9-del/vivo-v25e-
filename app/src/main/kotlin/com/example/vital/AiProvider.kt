@@ -645,7 +645,7 @@ object AiProvider {
                                 .put("content", resultText))
                         }
                         toolRounds++
-                        pass++
+                        // Tool rounds do not consume the separate answer-continuation budget.
                         continue
                     }
 
