@@ -49,9 +49,13 @@ object AiMemory {
             compacted = true
         }
 
-        val boundedRecent = trimRecent(recentMessages, MAX_RECENT_CHARS)
-        val estimated = (summary.length + boundedRecent.sumOf { it.content.length } + 4) / 4
-        return AiContextPack(summary, boundedRecent, estimated, compacted, HealthMemoryStore.aiContext(context))
+        val requestMessages = if (summary.isNotBlank()) {
+            trimRecent(recentMessages, MAX_RECENT_CHARS)
+        } else {
+            trimRecent(valid, MAX_RECENT_CHARS)
+        }
+        val estimated = (summary.length + requestMessages.sumOf { it.content.length } + 4) / 4
+        return AiContextPack(summary, requestMessages, estimated, compacted, HealthMemoryStore.aiContext(context))
     }
 
     fun clear(context: Context) {
