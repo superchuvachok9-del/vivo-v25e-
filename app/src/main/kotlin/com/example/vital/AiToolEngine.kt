@@ -105,21 +105,51 @@ object AiToolEngine {
                 .take(limit.coerceIn(1, 100)).map { it.first }
         }
 
+    fun proposeUpdate(existing: HealthRecord, updated: HealthRecord): VitalToolProposal =
+        VitalToolProposal(
+            name = "update_record",
+            arguments = mapOf(
+                "record_id" to existing.id,
+                "title" to updated.title,
+                "category" to updated.category
+            ),
+            requiresConfirmation = true
+        )
+
+    fun proposeDelete(existing: HealthRecord): VitalToolProposal =
+        VitalToolProposal(
+            name = "delete_record",
+            arguments = mapOf("record_id" to existing.id, "title" to existing.title),
+            requiresConfirmation = true
+        )
+
     /** Updates an existing record without changing its identity. */
     fun updateRecord(context: Context, id: String, updated: HealthRecord): Result<HealthRecord> {
-        val existing = HealthMemoryStore.loadResult(context).getOrElse { return Result.failure(it) }
-            .firstOrNull { it.id == id }
+        if (updated.title.isBlank()) {
+            return Result.failure(IllegalArgumentException("У записи должно быть название."))
+        }
+        if (updated.category.isBlank()) {
+            return Result.failure(IllegalArgumentException("У записи должна быть категория."))
+        }
+        val records = HealthMemoryStore.loadResult(context).getOrElse { return Result.failure(it) }
+        val existing = records.firstOrNull { it.id == id }
             ?: return Result.failure(IllegalArgumentException("Запись не найдена."))
         val safe = updated.copy(
             id = existing.id,
-            source = if (updated.source.isBlank()) existing.source else updated.source
+            source = if (updated.source.isBlank()) existing.source else updated.source,
+            verified = existing.verified
         )
         return HealthMemoryStore.save(context, safe).map { safe }
     }
 
     /** Deletion is a separate explicit operation, never implicit. */
-    fun deleteRecord(context: Context, id: String): Result<Unit> =
-        HealthMemoryStore.delete(context, id)
+    fun deleteRecord(context: Context, id: String): Result<Unit> {
+        val records = HealthMemoryStore.loadResult(context).getOrElse { return Result.failure(it) }
+        if (records.none { it.id == id }) {
+            return Result.failure(IllegalArgumentException("Запись не найдена или уже удалена."))
+        }
+        return HealthMemoryStore.delete(context, id)
+    }
 
     fun createLocalNote(text: String): HealthRecord {
         val clean = text.trim()
