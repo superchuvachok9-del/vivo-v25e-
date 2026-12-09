@@ -22,8 +22,7 @@ fun HealthScreen(modifier: Modifier,onOpenData:()->Unit) {
         item {
             Column(Modifier.fillMaxWidth().background(VitalColors.mint,androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("ЛИЧНАЯ ИСТОРИЯ",color=Color.White.copy(alpha=.72f),style=MaterialTheme.typography.labelMedium)
-                Text("Здесь всё
-начинается.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+                Text("Здесь всё начинается.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
                 Text("Добавляй только те сведения, которые хочешь отслеживать. VITAL сохранит даты, источники и историю изменений.",color=Color.White.copy(alpha=.85f),style=MaterialTheme.typography.bodyMedium)
                 Text("Добавить данные  ↗",color=VitalColors.lime,style=MaterialTheme.typography.labelLarge,modifier=Modifier.clickable{onOpenData()}.padding(vertical=5.dp))
             }
@@ -55,8 +54,7 @@ fun DataScreen(modifier: Modifier) {
         item {
             Column(Modifier.fillMaxWidth().background(VitalColors.mint,androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("ЛИЧНАЯ БИБЛИОТЕКА",color=Color.White.copy(alpha=.72f),style=MaterialTheme.typography.labelMedium)
-                Text("Всё важное —
-в одном месте.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+                Text("Всё важное — в одном месте.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
                 Text("Документы, анализы, препараты и заметки. Ты решаешь, что сохранять.",color=Color.White.copy(alpha=.85f),style=MaterialTheme.typography.bodySmall)
                 Text("＋  Добавить данные",color=VitalColors.lime,style=MaterialTheme.typography.labelLarge,modifier=Modifier.clickable{showAdd=true}.padding(vertical=5.dp))
             }
