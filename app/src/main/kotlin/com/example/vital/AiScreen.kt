@@ -52,6 +52,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             } ?: ""
         )
     }
+    // Never let a new draft overwrite an older draft that could not be decrypted.
+    var pendingDraftBlocked by remember { mutableStateOf(pendingLoadResult.isFailure) }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
     var activeProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
@@ -196,6 +198,14 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         }
 
         val detected = HealthCommandInterpreter.detect(text, messages.toList())
+        if (detected != null && pendingDraftBlocked) {
+            messages.add(AiChatMessage("user", text))
+            messages.add(AiChatMessage("assistant",
+                "Не могу создать новый черновик: предыдущий черновик не удалось восстановить. Я не буду перезаписывать его или рисковать потерей данных. Сначала нужно восстановить доступ к локальному хранилищу."))
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
         if (detected?.requiresAiExtraction == true) {
             messages.add(AiChatMessage("user", text))
             onQuestionChange("")
