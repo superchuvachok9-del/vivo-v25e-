@@ -35,6 +35,7 @@ Providers or model families requiring Responses, Anthropic Messages, custom head
 ## Current AI implementation
 
 Implemented:
+- VITAL Brain orchestration layer: checks cloud consent, prepares bounded conversation memory and separately permitted health context, and exposes user-confirmed note saving.
 - VITAL system instructions for medical caution, uncertainty, privacy and source honesty.
 - Explicit consent before sending chat content to an external provider.
 - Local encrypted chat transcript (last 300 messages).
