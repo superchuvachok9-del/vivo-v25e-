@@ -81,7 +81,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         })
     }
     var showSavedConnections by remember { mutableStateOf(false) }
-    var pendingHealthSave by remember { mutableStateOf(HealthCommandInterpreter.pendingFromHistory(messages.toList())) }
+    var pendingHealthSave by remember { mutableStateOf(AiToolEngine.loadPending(context).getOrNull() ?: HealthCommandInterpreter.pendingFromHistory(messages.toList())) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
@@ -125,15 +125,15 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         val pending = pendingHealthSave
         if (pending != null && HealthCommandInterpreter.isYes(text)) {
             messages.add(AiChatMessage("user", text))
-            HealthMemoryStore.save(context, pending)
-                .onSuccess {
-                    messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${pending.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
+            AiToolEngine.confirmPending(context)
+                .onSuccess { saved ->
+                    messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${saved.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
                     pendingHealthSave = null
-                    notice = "Запись добавлена в твою локальную Health Memory."
+                    notice = "Запись добавлена в твою локальную библиотеку."
                 }
                 .onFailure {
-                    messages.add(AiChatMessage("assistant", "Не удалось сохранить запись: ${it.message ?: "ошибка локального архива"}. Существующие данные не изменены. Исправь проблему и повтори «да», чтобы попробовать снова."))
-                    notice = "Запись не сохранена. Проверь сообщение об ошибке."
+                    messages.add(AiChatMessage("assistant", "Не удалось выполнить действие create_record: ${it.message ?: "ошибка локального архива"}. Черновик сохранён, существующие данные не изменены. Исправь проблему и повтори «да»."))
+                    notice = "Запись не сохранена. Черновик оставлен."
                 }
             AiProvider.saveConversation(context, messages)
             onQuestionChange("")
@@ -143,11 +143,15 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             messages.add(AiChatMessage("user", text))
             messages.add(AiChatMessage("assistant", "Хорошо, не сохраняю. Продолжим просто обсуждать это в чате."))
             pendingHealthSave = null
+            AiToolEngine.discardPending(context)
             AiProvider.saveConversation(context, messages)
             onQuestionChange("")
             return
         }
-        if (pending != null) pendingHealthSave = null
+        if (pending != null) {
+            pendingHealthSave = null
+            AiToolEngine.discardPending(context)
+        }
 
         val detected = HealthCommandInterpreter.detect(text, messages.toList())
         if (detected?.requiresAiExtraction == true) {
@@ -158,8 +162,16 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             val canUseCloudAi = cloudConsent && settings.apiKey.isNotBlank() && settings.model.isNotBlank()
 
             fun showDraft(record: HealthRecord, sourceLabel: String) {
+                val staged = AiToolEngine.stageRecord(context, record)
+                if (staged.isFailure) {
+                    messages.add(AiChatMessage("assistant", "Не удалось подготовить черновик: ${staged.exceptionOrNull()?.message ?: "ошибка локального хранилища"}. Ничего не сохранено."))
+                    AiProvider.saveConversation(context, messages)
+                    return
+                }
                 pendingHealthSave = record
+                val proposal = AiToolEngine.proposeSave(record)
                 val draft = buildString {
+                    append("Действие: ").append(proposal.name).append("\\n")
                     append("Подготовил черновик заметки").append(sourceLabel).append(". Проверь его перед сохранением.\n\n")
                     append("**").append(record.title).append("**\n")
                     append("Категория: ").append(record.category).append("\n")
@@ -210,6 +222,11 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                         notice = "Запись не сохранена. Проверь сообщение об ошибке."
                     }
             } else {
+                AiToolEngine.stageRecord(context, detected.record).onFailure {
+                    messages.add(AiChatMessage("assistant", "Не удалось подготовить черновик: ${it.message}. Ничего не сохранено."))
+                    AiProvider.saveConversation(context, messages)
+                    return
+                }
                 pendingHealthSave = detected.record
                 val draft = buildString {
                     append("Подготовил структурированную запись для проверки.\n\n")
