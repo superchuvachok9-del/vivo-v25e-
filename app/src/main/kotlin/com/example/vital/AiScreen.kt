@@ -173,7 +173,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 pendingHealthSave = record
                 val proposal = AiToolEngine.proposeSave(record)
                 val draft = buildString {
-                    append("Действие: ").append(proposal.name).append("\\n")
+                    append("Действие: ").append(proposal.name).append("\n")
                     append("Подготовил черновик заметки").append(sourceLabel).append(". Проверь его перед сохранением.\n\n")
                     append("**").append(record.title).append("**\n")
                     append("Категория: ").append(record.category).append("\n")
