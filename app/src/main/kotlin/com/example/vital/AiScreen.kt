@@ -37,6 +37,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     val messages = remember { mutableStateListOf<AiChatMessage>().apply { addAll(AiProvider.loadConversation(context)) } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
     var showConsent by remember { mutableStateOf(false) }
@@ -122,6 +123,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         AiProvider.saveConversation(context, messages)
         onQuestionChange("")
         error = ""
+        notice = ""
         busy = true
         val contextPack = AiMemory.prepare(context, messages.toList())
         AiProvider.saveConversation(context, messages)
@@ -236,7 +238,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                                 verified = false
                                             )
                                         )
-                                        error = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием."
+                                        notice = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием."
                                     }.padding(vertical = 5.dp)
                                 )
                             }
@@ -252,6 +254,9 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                         }
                     }
                 }
+            }
+            if (notice.isNotBlank()) item {
+                Text(notice, Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).padding(12.dp), color = VitalColors.success, style = MaterialTheme.typography.bodySmall)
             }
             if (error.isNotBlank()) item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .3f), RoundedCornerShape(15.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
