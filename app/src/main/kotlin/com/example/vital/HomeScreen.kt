@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit, onOpenProfile: () -> Unit) {
+fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -> Unit, onOpenProfile: () -> Unit) {
     val context = LocalContext.current
     val healthRecords = remember { HealthMemoryStore.load(context) }
     val measurementCount = healthRecords.count { it.category.contains("Измерение", ignoreCase = true) }
@@ -106,7 +106,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
                     .background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(25.dp))
-                    .clickable { onOpenData() }.padding(18.dp),
+                    .clickable { onOpenData(null) }.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("ПОСЛЕДНЯЯ ЗАПИСЬ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
