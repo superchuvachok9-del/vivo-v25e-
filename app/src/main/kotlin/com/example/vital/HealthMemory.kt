@@ -80,7 +80,7 @@ object HealthMemoryStore {
 
     private fun persist(context: Context, records: List<HealthRecord>) {
         val array = JSONArray()
-        records.takeLast(300).forEach { r ->
+        records.sortedByDescending { it.date }.take(300).forEach { r ->
             array.put(JSONObject()
                 .put("id", r.id)
                 .put("category", r.category)
