@@ -20,45 +20,46 @@ VITAL is an Android-first personal health companion, built as a native CodeAssis
 
 ## AI provider setup
 
-The app now includes an OpenAI-compatible Chat Completions client.
+Open the AI tab, tap **AI / Settings**, choose a provider, paste its API key, load models or enter a model ID manually, then save.
 
-1. Open **Profile → AI provider**.
-2. Enter an HTTPS API endpoint (for example, an OpenAI-compatible provider's API root, usually ending in `/v1`).
-3. Paste your API key.
-4. Tap **Load models**, select a model ID, and tap **Save**.
-5. Open the AI tab and send a message.
+The API key is encrypted locally with Android Keystore. Chat transcript and compact conversation memory are also encrypted locally. Requests are sent directly from the device to the configured provider. The provider receives the messages and context that VITAL includes in a request.
 
-The API key is encrypted locally with Android Keystore. It is not stored in source code or committed to this repository. Requests are sent directly from the device to the provider you configure. The selected provider receives the messages you send; do not send sensitive medical details unless you understand and accept that provider's data policy. Health records are not automatically attached to chat requests.
+Before the first cloud request, VITAL asks for consent. Local health records are never attached by default. In AI settings, the user can separately opt in to sharing only records explicitly marked as verified by the user. This is a separate permission and can be disabled at any time.
 
-The integration expects:
-- `GET {endpoint}/models` with Bearer authentication and a JSON `data[].id` model list.
-- `POST {endpoint}/chat/completions` with Bearer authentication and the standard `messages` request format.
+The current network client uses the OpenAI-compatible Chat Completions format:
+- `GET {endpoint}/models`
+- `POST {endpoint}/chat/completions`
 
-Some providers require extra headers, different model-list APIs, or non-standard request formats and may not work without an adapter.
+Providers or model families requiring Responses, Anthropic Messages, custom headers, or other formats still need dedicated adapters and may not work with the current client.
 
-## Current implementation status
+## Current AI implementation
 
-Working:
-- Five-tab navigation.
-- AI provider endpoint, API key and model settings.
-- Model list retrieval for compatible providers.
-- Real non-streaming chat completion requests.
-- In-memory conversation while the AI screen remains open.
+Implemented:
+- VITAL system instructions for medical caution, uncertainty, privacy and source honesty.
+- Explicit consent before sending chat content to an external provider.
+- Local encrypted chat transcript (last 80 messages).
+- Local extractive conversation summary. When a conversation grows, older turns are compacted into a short summary while the newest turns remain verbatim.
+- Bounded request context to reduce repeated token use.
+- Structured local health records with category, title, value, unit, date, notes/source and user verification flag.
+- Encrypted local health record storage.
+- Separate opt-in before verified health records can be added to AI context.
+- Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
+- In-chat provider, API key and model configuration.
 
-Still in progress:
-- Persistent chat history and conversation list.
-- Persistent health-record storage and real add/edit forms.
-- Document/photo import and OCR.
-- Device / Health Connect integrations.
-- Notifications, backup and cloud sync.
-- Fully interactive theme, language and privacy settings.
-
-The health screens do not fabricate measurements or diagnoses. The current build is a development prototype, not a medical product; verify important health decisions with a qualified professional.
+Not implemented yet:
+- Multiple saved provider profiles and multi-model orchestration / verifier agents.
+- Dedicated adapters for non-Chat-Completions APIs.
+- Medical research/search with cited authoritative sources.
+- Automatic extraction of health facts from conversations and a richer longitudinal clinical data model.
+- Conflict resolution and correction history for health records.
+- Robust model fallback and provider quota-aware routing.
+- Automated build and device validation.
 
 ## Product principles
 
 - Users decide what health data to add and retain.
 - Confirmed facts are separated from AI hypotheses.
-- Russia is the initial priority market; regional medical context must be selected and respected.
-- English is the fallback language; the app should automatically follow a supported device language and allow a manual override.
+- AI summaries are conversation aids, not verified medical facts.
+- Temporal association must not be presented as causation.
 - Privacy-first architecture and explicit consent before external AI processing.
+- The app is a development prototype, not a medical product; verify important health decisions with a qualified professional.
