@@ -18,19 +18,42 @@ VITAL is an Android-first personal health companion, built as a native CodeAssis
 - Android min SDK 26, compile/target SDK 36
 - Native CodeAssist module format (no Gradle wrapper)
 
-## Current stage
+## AI provider setup
 
-The current commit replaces the first UI prototype with a redesigned visual foundation and five dedicated screens. Shared theme tokens and reusable components are separated from screen files.
+The app now includes an OpenAI-compatible Chat Completions client.
 
-The following product capabilities are **not connected yet**:
-- AI provider and real AI responses
-- Persistent health-record storage
-- Document/photo import and OCR
-- Device / Health Connect integrations
-- Notifications, backup and cloud sync
-- Working profile, privacy and language settings
+1. Open **Profile → AI provider**.
+2. Enter an HTTPS API endpoint (for example, an OpenAI-compatible provider's API root, usually ending in `/v1`).
+3. Paste your API key.
+4. Tap **Load models**, select a model ID, and tap **Save**.
+5. Open the AI tab and send a message.
 
-The AI screen explicitly indicates that messages are not sent to an AI service. The data intake dialog is a UI placeholder, not a working importer. Do not treat this build as a medical product or use it for medical decisions.
+The API key is encrypted locally with Android Keystore. It is not stored in source code or committed to this repository. Requests are sent directly from the device to the provider you configure. The selected provider receives the messages you send; do not send sensitive medical details unless you understand and accept that provider's data policy. Health records are not automatically attached to chat requests.
+
+The integration expects:
+- `GET {endpoint}/models` with Bearer authentication and a JSON `data[].id` model list.
+- `POST {endpoint}/chat/completions` with Bearer authentication and the standard `messages` request format.
+
+Some providers require extra headers, different model-list APIs, or non-standard request formats and may not work without an adapter.
+
+## Current implementation status
+
+Working:
+- Five-tab navigation.
+- AI provider endpoint, API key and model settings.
+- Model list retrieval for compatible providers.
+- Real non-streaming chat completion requests.
+- In-memory conversation while the AI screen remains open.
+
+Still in progress:
+- Persistent chat history and conversation list.
+- Persistent health-record storage and real add/edit forms.
+- Document/photo import and OCR.
+- Device / Health Connect integrations.
+- Notifications, backup and cloud sync.
+- Fully interactive theme, language and privacy settings.
+
+The health screens do not fabricate measurements or diagnoses. The current build is a development prototype, not a medical product; verify important health decisions with a qualified professional.
 
 ## Product principles
 
