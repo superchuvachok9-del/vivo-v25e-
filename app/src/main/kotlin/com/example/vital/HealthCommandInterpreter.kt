@@ -27,7 +27,21 @@ object HealthCommandInterpreter {
         if (explicit && contextualSaveIntent.containsMatchIn(text) &&
             !Regex("(?iu)\\b(мой вес|мой рост|пульс|давление|температура)\\b").containsMatchIn(text)
         ) {
-            val contextual = contextualRecord(text, history) ?: return null
+            // Intent detection must not depend on the local parser understanding
+            // the referenced subject. The AI extraction step receives the dialogue
+            // and can ask a clarifying question when the subject is still ambiguous.
+            val contextual = contextualRecord(text, history) ?: HealthRecord(
+                category = "Личная заметка",
+                title = "Заметка из переписки",
+                date = LocalDate.now().toString(),
+                notes = history.takeLast(12)
+                    .filter { it.role == "user" || it.role == "assistant" }
+                    .joinToString("\n") { "${it.role}: ${it.content}" }
+                    .takeLast(5000)
+                    .ifBlank { "Контекст переписки не найден. Нужно уточнить содержание заметки." },
+                source = "Черновик по явной команде пользователя",
+                verified = false
+            )
             // Contextual saves always become a reviewable draft first.
             return Detection(contextual, false, requiresAiExtraction = true)
         }
