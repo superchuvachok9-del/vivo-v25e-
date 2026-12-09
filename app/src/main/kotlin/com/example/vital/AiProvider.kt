@@ -622,7 +622,7 @@ object AiProvider {
                                 onSuccess = { records ->
                                     if (records.isEmpty()) "Локальных записей по запросу не найдено."
                                     else buildString {
-                                        append("Найдено записей: ").append(records.size).append("\\n")
+                                        append("Найдено записей: ").append(records.size).append("\n")
                                         records.forEachIndexed { index, record ->
                                             append(index + 1).append(". ")
                                                 .append(record.title.take(120))
@@ -632,7 +632,7 @@ object AiProvider {
                                                 .append(record.unit.take(40))
                                             if (record.date.isNotBlank()) append("; дата: ").append(record.date.take(10))
                                             if (record.notes.isNotBlank()) append("; заметка: ").append(record.notes.take(240))
-                                            append("\\n")
+                                            append("\n")
                                         }
                                     }.take(12000)
                                 },
