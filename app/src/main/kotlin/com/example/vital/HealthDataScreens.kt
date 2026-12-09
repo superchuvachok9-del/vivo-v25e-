@@ -1,9 +1,12 @@
 package com.example.vital
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +43,34 @@ import androidx.compose.ui.unit.sp
 fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
     val context = LocalContext.current
     val archiveRead = remember { HealthMemoryStore.loadResult(context) }
+    val reminderRead = remember { ReminderStore.loadResult(context) }
+    var reminders by remember { mutableStateOf(reminderRead.getOrDefault(emptyList())) }
+    var reminderStorageError by remember { mutableStateOf(reminderRead.exceptionOrNull()?.message.orEmpty()) }
+    var showReminderDialog by remember { mutableStateOf(false) }
+    var reminderTitle by remember { mutableStateOf("") }
+    var reminderDate by remember { mutableStateOf(java.time.LocalDate.now().plusDays(1).toString()) }
+    var reminderTime by remember { mutableStateOf("09:00") }
+    var reminderDaily by remember { mutableStateOf(false) }
+    var reminderError by remember { mutableStateOf("") }
+    var pendingReminderToSchedule by remember { mutableStateOf<VitalReminder?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingReminderToSchedule
+        if (granted && pending != null) {
+            ReminderStore.save(context, pending)
+                .onSuccess {
+                    ReminderScheduler.schedule(context, pending)
+                    reminders = ReminderStore.loadResult(context).getOrDefault(reminders)
+                    reminderStorageError = ""
+                    reminderError = ""
+                    showReminderDialog = false
+                    reminderTitle = ""
+                }
+                .onFailure { reminderError = it.message ?: "Не удалось сохранить напоминание." }
+        } else if (!granted) {
+            reminderError = "Разреши уведомления VITAL в настройках Android, чтобы получать напоминания."
+        }
+        pendingReminderToSchedule = null
+    }
     val records = archiveRead.getOrDefault(emptyList())
     val measurements = records.filter { it.category.contains("Измерение", ignoreCase = true) }
     val numericGroups = measurements.mapNotNull { record ->
@@ -111,6 +142,46 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
             }
         }
         item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface)
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("НАПОМИНАНИЯ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Не упускай важное", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text("＋ Добавить", Modifier.clickable { showReminderDialog = true }.padding(8.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                }
+                if (reminderStorageError.isNotBlank()) {
+                    Text("Архив напоминаний недоступен: $reminderStorageError", color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                } else if (reminders.isEmpty()) {
+                    Text("Пока нет активных напоминаний. Можно добавить личное напоминание на нужную дату и время.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    reminders.forEach { reminder ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(reminder.title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    java.text.SimpleDateFormat("dd.MM.yyyy · HH:mm", java.util.Locale.getDefault()).format(java.util.Date(reminder.triggerAtMillis)) +
+                                        if (reminder.repeatDaily) " · каждый день" else "",
+                                    color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Text("Удалить", Modifier.clickable {
+                                ReminderScheduler.cancel(context, reminder.id)
+                                ReminderStore.delete(context, reminder.id)
+                                    .onSuccess { reminders = ReminderStore.loadResult(context).getOrDefault(reminders) }
+                                    .onFailure { reminderStorageError = it.message ?: "Не удалось удалить напоминание." }
+                            }.padding(8.dp), color = VitalColors.terracotta, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                Text("Текст напоминания не показывается на экране блокировки — уведомление предлагает открыть VITAL.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ИСТОРИЯ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text("Последние события", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
@@ -137,6 +208,63 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                 }
             }
         }
+    }
+    if (showReminderDialog) {
+        AlertDialog(
+            onDismissRequest = { showReminderDialog = false; reminderError = "" },
+            containerColor = VitalColors.surface,
+            title = { Text("Новое напоминание", color = VitalColors.textPrimary) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(value = reminderTitle, onValueChange = { reminderTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("О чём напомнить") })
+                    OutlinedTextField(value = reminderDate, onValueChange = { reminderDate = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Дата · ГГГГ-ММ-ДД") })
+                    OutlinedTextField(value = reminderTime, onValueChange = { reminderTime = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Время · ЧЧ:ММ") })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = reminderDaily, onCheckedChange = { reminderDaily = it })
+                        Text("Повторять каждый день", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Уведомление будет нейтральным и не покажет название напоминания на экране блокировки.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    if (reminderError.isNotBlank()) Text(reminderError, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val scheduled = runCatching {
+                        val date = java.time.LocalDate.parse(reminderDate.trim())
+                        val time = java.time.LocalTime.parse(reminderTime.trim())
+                        val millis = date.atTime(time).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        require(millis > System.currentTimeMillis()) { "Выбери дату и время в будущем." }
+                        VitalReminder(title = reminderTitle.trim(), triggerAtMillis = millis, repeatDaily = reminderDaily)
+                    }.getOrElse {
+                        reminderError = it.message ?: "Проверь название, дату и время."
+                        return@TextButton
+                    }
+                    if (scheduled.title.isBlank()) {
+                        reminderError = "Укажи, о чём нужно напомнить."
+                        return@TextButton
+                    }
+                    if (reminderStorageError.isNotBlank()) {
+                        reminderError = "Сначала восстанови доступ к архиву напоминаний."
+                        return@TextButton
+                    }
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        pendingReminderToSchedule = scheduled
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        ReminderStore.save(context, scheduled)
+                            .onSuccess {
+                                ReminderScheduler.schedule(context, scheduled)
+                                reminders = ReminderStore.loadResult(context).getOrDefault(reminders)
+                                reminderError = ""
+                                showReminderDialog = false
+                                reminderTitle = ""
+                            }
+                            .onFailure { reminderError = it.message ?: "Не удалось сохранить напоминание." }
+                    }
+                }) { Text("Сохранить", color = VitalColors.mint) }
+            },
+            dismissButton = { TextButton(onClick = { showReminderDialog = false; reminderError = "" }) { Text("Отмена", color = VitalColors.textSecondary) } }
+        )
     }
 }
 
