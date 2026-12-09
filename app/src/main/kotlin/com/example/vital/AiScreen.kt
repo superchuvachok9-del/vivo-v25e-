@@ -183,7 +183,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 } else buildString {
                     append("Нашёл в твоих локальных записях: ").append(found.size).append("\n\n")
                     found.forEachIndexed { index, record ->
-                        append(index + 1).append(". **").append(record.title).append("**\\n")
+                        append(index + 1).append(". **").append(record.title).append("**\n")
                         append(record.category)
                         if (record.value.isNotBlank()) append(" · ").append(record.value).append(" ").append(record.unit)
                         if (record.date.isNotBlank()) append(" · ").append(record.date)
