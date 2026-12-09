@@ -17,9 +17,19 @@ references, not runtime dependencies.
   the same record rather than creating a duplicate.
 - A provider-independent tool registry now defines `search_records`, `create_record`,
   `update_record`, and `delete_record`, including allowed arguments and confirmation policy.
-- Generic tool dispatch currently executes only validated read-only `search_records` calls.
+- Generic tool dispatch executes only validated read-only `search_records` calls.
   Unknown arguments, invalid limits, unknown tools, and all write-tool dispatch attempts fail
-  closed. The chat search path uses this dispatcher rather than calling storage directly.
+  closed. The chat search path and provider-native agent loop use this dispatcher rather than
+  calling storage directly.
+- The Chat Completions request loop now offers only `search_records` to providers using the
+  OpenAI-compatible protocol (OpenCode Zen is excluded pending protocol verification). The
+  model may call the local search tool, receive bounded record summaries under the original
+  provider call IDs, and then produce a grounded natural-language answer. The loop is capped
+  at two tool rounds and four calls per response. Providers that explicitly reject tool
+  parameters are retried once without tools.
+- Provider-native tool calling currently has read-only access only. The schema builder can
+  describe a create proposal for future UI integration, but the live request deliberately
+  omits it; model output cannot create, update, or delete records.
 - Local record search accepts explicit requests such as "найди мои записи о сне",
   "покажи записи про сон" or "отыщи мои данные".
 - Local record create, update, and delete operations are routed through `AiToolEngine`.
@@ -48,11 +58,11 @@ references, not runtime dependencies.
 
 ## Next implementation stages
 
-1. Connect the new OpenAI-compatible function schema and strict `tool_calls` parser to the
-   request loop, with a fallback for providers/models that reject the `tools` parameter.
+1. Add provider/model capability controls and more precise detection of unsupported tool
+   parameters; verify the request loop against real supported and unsupported models.
 2. Add schema-versioned action envelopes with typed arguments, validation errors, and
-   idempotency keys; route parsed calls through the local registry.
-3. Expose update and delete as controlled chat actions with preview and confirmation.
+   idempotency keys.
+3. Expose create, update, and delete as controlled chat actions with preview and confirmation.
 4. Replace extractive chat summaries with stable message IDs and summary ranges.
 5. Add automated tests for parser intent, malformed model output, confirmation recovery,
    duplicate confirmation, archive read failures, and explicit deletion.
@@ -61,8 +71,8 @@ references, not runtime dependencies.
 
 ## Not implemented yet
 
-This is not yet a full autonomous function-calling agent. The current model request path
-still uses ordinary chat completions, and contextual extraction still uses a validated JSON
-response. The tool engine is the deterministic local execution boundary; provider-native
-tool calling, autonomous multi-step planning, RAG, and background proactive agents remain
-future work.
+This is not yet a full autonomous agent. Provider-native function calling is now connected
+for bounded, read-only local search, but write tools are intentionally not exposed to the
+live model request. Contextual save extraction still uses a validated JSON response followed
+by a user-review draft. Autonomous multi-step planning, RAG, and background proactive agents
+remain future work.
