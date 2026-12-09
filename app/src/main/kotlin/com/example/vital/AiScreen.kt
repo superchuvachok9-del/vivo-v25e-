@@ -10,13 +10,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +38,40 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
     var showConsent by remember { mutableStateOf(false) }
     var pendingConsentText by remember { mutableStateOf("") }
-    val suggestions = listOf("Помоги понять результат анализа", "Что важно знать о витамине D?", "Как проверить совместимость препаратов?", "Какие вопросы задать врачу?")
+    var showSettings by remember { mutableStateOf(false) }
+
+    var selectedProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
+    var apiKey by remember { mutableStateOf(AiProvider.load(context).apiKey) }
+    var model by remember { mutableStateOf(AiProvider.load(context).model) }
+    var models by remember { mutableStateOf(emptyList<String>()) }
+    var modelSearch by remember { mutableStateOf("") }
+    var manualModel by remember { mutableStateOf(model) }
+    var loadingModels by remember { mutableStateOf(false) }
+    var showProviderMenu by remember { mutableStateOf(false) }
+    var showModelList by remember { mutableStateOf(false) }
+    var showApiKey by remember { mutableStateOf(false) }
+    var settingsMessage by remember { mutableStateOf("") }
+
+    val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
+    val suggestions = listOf(
+        "Помоги понять результат анализа",
+        "Что важно знать о витамине D?",
+        "Как проверить совместимость препаратов?",
+        "Какие вопросы задать врачу?"
+    )
+
+    fun saveSettings() {
+        val chosenModel = manualModel.trim().ifBlank { model.trim() }
+        if (apiKey.isBlank() || chosenModel.isBlank()) {
+            settingsMessage = "Добавь API-ключ и укажи модель."
+            return
+        }
+        AiProvider.save(context, AiProviderSettings(provider.endpoint, chosenModel, apiKey, provider.id))
+        model = chosenModel
+        manualModel = chosenModel
+        configured = AiProvider.isConfigured(context)
+        settingsMessage = "Подключение сохранено на устройстве."
+    }
 
     fun sendMessage(raw: String) {
         val text = raw.trim()
@@ -46,7 +83,8 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         }
         val settings = AiProvider.load(context)
         if (settings.apiKey.isBlank() || settings.model.isBlank()) {
-            error = "Сначала настрой AI-провайдера: Профиль → AI-провайдер."
+            showSettings = true
+            settingsMessage = "Сначала подключи провайдера и выбери модель."
             return
         }
         messages.add(AiChatMessage("user", text))
@@ -61,87 +99,264 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     }
 
     Column(modifier.fillMaxSize().background(VitalColors.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("VITAL / INTELLIGENCE", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Диалог", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineMedium)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 13.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF173B32), Color(0xFF477965)))), contentAlignment = Alignment.Center) {
+                    AiOrb(orbSize = 39.dp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("VITAL AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
+                    Text("Твой помощник", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                    Text(if (configured) model else "Модель не подключена", color = if (configured) VitalColors.success else VitalColors.textMuted, fontSize = 10.sp, maxLines = 1)
+                }
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (configured) "ПРОВАЙДЕР ГОТОВ" else "НЕ ПОДКЛЮЧЕНО", color = if (configured) VitalColors.success else VitalColors.textMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
-                Text("Новый чат", color = VitalColors.mint, fontSize = 11.sp, modifier = Modifier.clickable { messages.clear(); error = "" }.padding(3.dp))
+            Box(Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showSettings = true }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("⚙", color = VitalColors.mint, fontSize = 15.sp)
+                    Text("AI", color = VitalColors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.width(7.dp))
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
+                Text("＋", color = VitalColors.mint, fontSize = 22.sp)
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 21.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(19.dp)) {
+
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(17.dp)
+        ) {
             if (messages.isEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().padding(top = 35.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AiOrb(orbSize = 34.dp)
-                            Text("VITAL", color = VitalColors.mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                            Text("·", color = VitalColors.textMuted)
-                            Text("твой AI-помощник", color = VitalColors.textMuted, fontSize = 11.sp)
+                    Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Brush.linearGradient(listOf(Color(0xFF173B32), Color(0xFF315F4D), Color(0xFF527A67)))).padding(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AiOrb(orbSize = 40.dp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("VITAL", color = VitalColors.lime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                        Text("PERSONAL HEALTH INTELLIGENCE", color = Color.White.copy(alpha = .7f), fontSize = 8.sp, letterSpacing = .8.sp)
+                                    }
+                                }
+                                Text("Давай разберёмся
+в твоём здоровье.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.6).sp)
+                                Text("Задай вопрос — я помогу понять информацию, увидеть важное и подготовиться к разговору со специалистом.", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.size(6.dp).clip(CircleShape).background(VitalColors.lime))
+                                    Text(if (configured) "AI подключён · ${provider.name}" else "Подключи свою AI-модель", color = Color.White.copy(alpha = .88f), fontSize = 10.sp)
+                                }
+                            }
                         }
-                        Text("С чего начнём?", color = VitalColors.textPrimary, fontSize = 31.sp, lineHeight = 37.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
-                        Text("Можно спросить о показателях, препаратах или просто разобраться в сложной теме. Я буду объяснять спокойно и по делу.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                item { Text("ПОДСКАЗКИ ДЛЯ НАЧАЛА", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
+                item {
+                    Text("МОЖНО НАЧАТЬ С ЭТОГО", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
                 items(suggestions) { prompt ->
-                    Row(Modifier.fillMaxWidth().clickable { onQuestionChange(prompt) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(prompt, Modifier.weight(1f), color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(16.dp)).clickable { onQuestionChange(prompt) }.padding(horizontal = 15.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(prompt, Modifier.weight(1f), color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                         Text("↗", color = VitalColors.mint, fontSize = 18.sp)
                     }
-                    androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 }
-                item { Text("Личные медицинские данные не добавляются в запрос автоматически. Сначала настрой отдельное разрешение в профиле.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall) }
+                item {
+                    Text("Личные медицинские записи не прикрепляются к запросам автоматически. Проверяй медицинские решения со специалистом.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                }
             } else {
                 items(messages) { message ->
                     if (message.role == "user") {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Box(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(19.dp, 19.dp, 5.dp, 19.dp)).background(VitalColors.surfaceSoft).padding(15.dp)) {
-                                Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
+                            Column(Modifier.fillMaxWidth(.88f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("ТЫ", color = VitalColors.textMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                                Box(Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp)).background(VitalColors.surfaceSoft).padding(horizontal = 16.dp, vertical = 13.dp)) {
+                                    Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
+                                }
                             }
                         }
                     } else {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                AiOrb(orbSize = 23.dp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Top) {
+                            AiOrb(Modifier.padding(top = 2.dp), orbSize = 29.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("VITAL", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
                             }
-                            Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
                         }
                     }
                 }
                 if (busy) item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        AiOrb(orbSize = 25.dp)
-                        Text("VITAL формирует ответ…", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(VitalColors.surface).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AiOrb(orbSize = 27.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("VITAL думает", color = VitalColors.textPrimary, style = MaterialTheme.typography.labelLarge)
+                            Text("Подготавливаю ответ…", color = VitalColors.textMuted, fontSize = 10.sp)
+                        }
                     }
                 }
             }
             if (error.isNotBlank()) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Не удалось отправить", color = VitalColors.warning, style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .3f), RoundedCornerShape(15.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Не удалось получить ответ", color = VitalColors.critical, style = MaterialTheme.typography.labelLarge)
                     Text(error, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(VitalColors.navigation).padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(25.dp)).padding(start = 17.dp, end = 7.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(value = question, onValueChange = onQuestionChange, modifier = Modifier.weight(1f).padding(vertical = 11.dp), textStyle = TextStyle(color = VitalColors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp), decorationBox = { inner ->
-                    Box {
-                        if (question.isEmpty()) Text("Спроси о своём здоровье…", color = VitalColors.textMuted, fontSize = 13.sp)
-                        inner()
+
+        Column(Modifier.fillMaxWidth().background(VitalColors.navigation).padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(23.dp)).padding(start = 15.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = question,
+                    onValueChange = onQuestionChange,
+                    modifier = Modifier.weight(1f).padding(vertical = 11.dp),
+                    textStyle = TextStyle(color = VitalColors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp),
+                    decorationBox = { inner ->
+                        Box {
+                            if (question.isEmpty()) Text("Напиши сообщение…", color = VitalColors.textMuted, fontSize = 13.sp)
+                            inner()
+                        }
                     }
-                })
-                Box(Modifier.size(43.dp).clip(CircleShape).background(if (question.isBlank() || busy) VitalColors.surfaceSoft else VitalColors.mint).clickable { sendMessage(question) }, contentAlignment = Alignment.Center) {
-                    Text(if (busy) "·" else "↑", color = if (question.isBlank() || busy) VitalColors.textMuted else Color.White, fontSize = 22.sp)
+                )
+                Box(
+                    Modifier.size(43.dp).clip(CircleShape).background(if (question.isBlank() || busy) VitalColors.surfaceSoft else VitalColors.mint)
+                        .clickable(enabled = question.isNotBlank() && !busy) { sendMessage(question) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("↑", color = if (question.isBlank() || busy) VitalColors.textMuted else Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            Text(if (configured) "Сообщения отправляются выбранному AI-провайдеру · проверяй медицинские решения со специалистом" else "Подключи модель в Профиле → AI-провайдер", color = VitalColors.textMuted, fontSize = 8.sp)
-            if (cloudConsent) Text("Отозвать согласие на отправку", color = VitalColors.warning, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false); cloudConsent = false }.padding(vertical = 3.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (configured) "Ответы могут содержать ошибки · проверь важные решения" else "Сначала подключи модель", Modifier.weight(1f), color = VitalColors.textMuted, fontSize = 9.sp)
+                Text("Настройки", color = VitalColors.mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { showSettings = true }.padding(4.dp))
+            }
+            if (cloudConsent) {
+                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false); cloudConsent = false }.padding(vertical = 2.dp))
+            }
         }
     }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            containerColor = VitalColors.surface,
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Настройки AI", color = VitalColors.textPrimary)
+                    Text("Провайдер, ключ и модель", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Box {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).clickable { showProviderMenu = true }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(provider.name, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text(provider.endpoint, color = VitalColors.textMuted, fontSize = 9.sp)
+                            }
+                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
+                        }
+                        DropdownMenu(expanded = showProviderMenu, onDismissRequest = { showProviderMenu = false }) {
+                            AiProvider.providers.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.name) }, onClick = {
+                                    selectedProviderId = option.id
+                                    model = ""
+                                    manualModel = ""
+                                    models = emptyList()
+                                    settingsMessage = ""
+                                    showProviderMenu = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("API-ключ") },
+                        placeholder = { Text("Вставь ключ провайдера") },
+                        visualTransformation = if (showApiKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        trailingIcon = {
+                            Text(if (showApiKey) "Скрыть" else "Показать", modifier = Modifier.clickable { showApiKey = !showApiKey }.padding(5.dp), color = VitalColors.mint, fontSize = 10.sp)
+                        },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = VitalColors.mint,
+                            unfocusedBorderColor = VitalColors.border,
+                            focusedLabelColor = VitalColors.mint
+                        )
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("МОДЕЛЬ", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                        TextButton(
+                            onClick = {
+                                loadingModels = true
+                                settingsMessage = ""
+                                AiProvider.fetchModels(context, AiProviderSettings(provider.endpoint, model, apiKey, provider.id)) { result ->
+                                    loadingModels = false
+                                    result.onSuccess {
+                                        models = it
+                                        showModelList = true
+                                        settingsMessage = if (it.isEmpty()) "Сервис не вернул каталог. Укажи ID модели вручную." else "Выбери модель или введи её ID."
+                                    }.onFailure { settingsMessage = it.message ?: "Не удалось загрузить каталог." }
+                                }
+                            },
+                            enabled = !loadingModels && apiKey.isNotBlank()
+                        ) { Text(if (loadingModels) "Загрузка…" else "Загрузить каталог", color = VitalColors.mint) }
+                    }
+                    OutlinedTextField(
+                        value = manualModel,
+                        onValueChange = { manualModel = it; modelSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("ID модели") },
+                        placeholder = { Text("Например: provider/model-name") },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = VitalColors.mint,
+                            unfocusedBorderColor = VitalColors.border,
+                            focusedLabelColor = VitalColors.mint
+                        )
+                    )
+                    if (showModelList && models.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = modelSearch,
+                            onValueChange = { modelSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Поиск модели") }
+                        )
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 150.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            items(models.filter { it.contains(modelSearch, ignoreCase = true) }.take(100)) { item ->
+                                Row(Modifier.fillMaxWidth().clickable { model = item; manualModel = item; showModelList = false }.padding(vertical = 9.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(item, Modifier.weight(1f), color = if (manualModel == item) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                                    if (manualModel == item) Text("✓", color = VitalColors.mint)
+                                }
+                            }
+                        }
+                    }
+                    if (settingsMessage.isNotBlank()) {
+                        Text(settingsMessage, color = if (settingsMessage.contains("сохранено")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Ключ хранится локально в зашифрованном виде. Запросы отправляются выбранному провайдеру. Используй только сервисы, которым доверяешь.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { saveSettings(); if (configured) showSettings = false }) { Text("Сохранить", color = VitalColors.mint) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Закрыть", color = VitalColors.textSecondary) }
+            }
+        )
+    }
+
     if (showConsent) {
         AlertDialog(
             onDismissRequest = { showConsent = false },
