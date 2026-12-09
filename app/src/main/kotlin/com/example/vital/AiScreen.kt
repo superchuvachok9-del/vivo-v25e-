@@ -234,7 +234,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                 Text("VITAL", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
                                 Text(
-                                    "＋ Сохранить ответ в данные",
+                                    "＋ Сохранить ответ как заметку",
                                     color = VitalColors.mint,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
