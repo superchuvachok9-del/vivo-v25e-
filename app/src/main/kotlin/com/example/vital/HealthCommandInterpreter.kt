@@ -32,7 +32,12 @@ object HealthCommandInterpreter {
 
     private fun parseKnownMetric(text: String): HealthRecord? {
         val normalized = text.lowercase()
-        val date = LocalDate.now().toString()
+        if (listOf("примерно", "около", "возможно", "может быть", "от ", " до ", "или", "не уверен", "не уверена").any { normalized.contains(it) }) return null
+        val date = when {
+            normalized.contains("позавчера") -> LocalDate.now().minusDays(2).toString()
+            normalized.contains("вчера") -> LocalDate.now().minusDays(1).toString()
+            else -> LocalDate.now().toString()
+        }
 
         fun match(pattern: Regex): MatchResult? = pattern.find(normalized)
         fun record(title: String, value: String, unit: String, category: String = "Измерение") =
@@ -42,7 +47,7 @@ object HealthCommandInterpreter {
                 value = value.replace(',', '.'),
                 unit = unit,
                 date = date,
-                notes = "",
+                notes = text.trim(),
                 source = "Введено пользователем в чате VITAL",
                 verified = false
             )
@@ -86,6 +91,7 @@ object HealthCommandInterpreter {
             listOf("анализ", "глюкоз", "холестерин", "гемоглобин", "ферритин", "результат").any { lower.contains(it) } -> "Лабораторный результат"
             listOf("съел", "съела", "выпил", "выпила", "завтрак", "обед", "ужин", "питани", "калори").any { lower.contains(it) } -> "Питание"
             listOf("сон", "спал", "спала", "самочувств", "болит", "симптом").any { lower.contains(it) } -> "Самочувствие"
+            listOf("вес", "рост", "давление", "пульс", "температур").any { lower.contains(it) } -> "Измерение"
             else -> "Другое"
         }
         val title = when (category) {
@@ -93,6 +99,7 @@ object HealthCommandInterpreter {
             "Лабораторный результат" -> "Результат анализа"
             "Питание" -> "Запись о питании"
             "Самочувствие" -> "Запись о самочувствии"
+            "Измерение" -> "Измерение здоровья"
             else -> "Заметка из чата VITAL"
         }
         return HealthRecord(
