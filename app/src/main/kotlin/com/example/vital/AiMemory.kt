@@ -6,7 +6,8 @@ data class AiContextPack(
     val summary: String,
     val recentMessages: List<AiChatMessage>,
     val estimatedTokens: Int,
-    val compacted: Boolean
+    val compacted: Boolean,
+    val healthContext: String
 )
 
 /**
@@ -50,7 +51,7 @@ object AiMemory {
 
         val boundedRecent = trimRecent(recentMessages, MAX_RECENT_CHARS)
         val estimated = (summary.length + boundedRecent.sumOf { it.content.length } + 4) / 4
-        return AiContextPack(summary, boundedRecent, estimated, compacted)
+        return AiContextPack(summary, boundedRecent, estimated, compacted, HealthMemoryStore.aiContext(context))
     }
 
     fun clear(context: Context) {
