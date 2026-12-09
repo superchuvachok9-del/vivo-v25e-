@@ -324,60 +324,88 @@ object AiProvider {
                     if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
                 val latestQuestion = history.lastOrNull { it.role == "user" }?.content.orEmpty()
-                // Allow complete explanations; providers may still enforce a lower model-specific output cap.
+                // Some compatible providers stop at max_tokens. Continue only when the
+                // provider explicitly reports finish_reason=length; never guess from text.
                 val maxTokens = if (needsCarefulAnswer(latestQuestion)) 6000 else 4500
-                val payload = JSONObject().put("model", settings.model).put("messages", messages)
-                    .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
-                val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
-                try {
-                    conn.requestMethod = "POST"
-                    conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
-                    val body = readBody(conn)
-                    val root = JSONObject(body)
-                    val usage = root.optJSONObject("usage")
-                    val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
-                    val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
-                    val choices = root.optJSONArray("choices")
-                    val choice = choices?.optJSONObject(0)
-                        ?: throw IllegalStateException(
-                            root.optJSONObject("error")?.optString("message")
-                                ?.takeIf { !it.isNullOrBlank() }
-                                ?: "Провайдер не вернул вариант ответа. Проверь модель и её API-совместимость."
-                        )
-                    val message = choice.optJSONObject("message")
-                        ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
-                    val rawContent = message.opt("content")
-                    val answer = when (rawContent) {
-                        is String -> rawContent
-                        is JSONArray -> buildString {
-                            for (index in 0 until rawContent.length()) {
-                                val part = rawContent.optJSONObject(index) ?: continue
-                                val type = part.optString("type")
-                                if (type == "text" || type == "output_text") {
-                                    append(part.optString("text").takeIf { it != "null" }.orEmpty())
+                val answerParts = ArrayList<String>()
+                var finalReason = ""
+                var promptTotal = 0L
+                var completionTotal = 0L
+                var usageEstimated = false
+                var pass = 0
+                do {
+                    val payload = JSONObject().put("model", settings.model).put("messages", messages)
+                        .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
+                    val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
+                    val parsed = try {
+                        conn.requestMethod = "POST"
+                        conn.doOutput = true
+                        conn.setRequestProperty("Content-Type", "application/json")
+                        conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
+                        val root = JSONObject(readBody(conn))
+                        val usage = root.optJSONObject("usage")
+                        val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
+                        val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
+                        val choice = root.optJSONArray("choices")?.optJSONObject(0)
+                            ?: throw IllegalStateException(
+                                root.optJSONObject("error")?.optString("message")
+                                    ?.takeIf { !it.isNullOrBlank() }
+                                    ?: "Провайдер не вернул вариант ответа. Проверь модель и её API-совместимость."
+                            )
+                        val message = choice.optJSONObject("message")
+                            ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
+                        val rawContent = message.opt("content")
+                        val textPart = when (rawContent) {
+                            is String -> rawContent
+                            is JSONArray -> buildString {
+                                for (index in 0 until rawContent.length()) {
+                                    val part = rawContent.optJSONObject(index) ?: continue
+                                    val type = part.optString("type")
+                                    if (type == "text" || type == "output_text") {
+                                        append(part.optString("text").takeIf { it != "null" }.orEmpty())
+                                    }
                                 }
                             }
-                        }
-                        else -> ""
-                    }.trim()
-                    require(answer.isNotBlank() && answer != "null") {
-                        "Модель вернула пустой текст вместо ответа. Попробуй другую модель или проверь совместимость провайдера."
+                            else -> ""
+                        }.trim()
+                        val reason = choice.optString("finish_reason").takeIf { it != "null" }.orEmpty()
+                        Triple(textPart, reason, Pair(promptTokens, completionTokens))
+                    } finally {
+                        conn.disconnect()
                     }
-                    val finishReason = choice.optString("finish_reason")
-                    val finalAnswer = if (finishReason == "length") {
-                        answer + "\n\n_Ответ мог быть обрезан ограничением длины модели. Напиши «Продолжи», чтобы получить продолжение._"
-                    } else answer
-                    val estimated = promptTokens < 0 || completionTokens < 0
-                    recordUsage(
-                        context,
-                        if (promptTokens >= 0) promptTokens else (messages.toString().length / 4).toLong(),
-                        if (completionTokens >= 0) completionTokens else (finalAnswer.length / 4).toLong(),
-                        estimated
-                    )
-                    finalAnswer
-                } finally { conn.disconnect() }
+                    val part = parsed.first
+                    require(part.isNotBlank() && part != "null") {
+                        if (pass == 0) "Модель вернула пустой текст вместо ответа. Проверь совместимость провайдера и модели."
+                        else "Модель не вернула продолжение ответа. Предыдущая часть сохранена."
+                    }
+                    answerParts.add(part)
+                    finalReason = parsed.second
+                    val promptTokens = parsed.third.first
+                    val completionTokens = parsed.third.second
+                    if (promptTokens >= 0) promptTotal += promptTokens else usageEstimated = true
+                    if (completionTokens >= 0) completionTotal += completionTokens else usageEstimated = true
+                    pass++
+                    if (finalReason == "length" && pass < 3) {
+                        messages.put(JSONObject().put("role", "assistant").put("content", part))
+                        messages.put(JSONObject().put(
+                            "role", "user"
+                        ).put("content",
+                            "Продолжи предыдущий ответ строго с того места, где он оборвался. Не повторяй уже сказанное. Заверши все начатые пункты и предложения."
+                        ))
+                    }
+                } while (finalReason == "length" && pass < 3)
+
+                var finalAnswer = answerParts.joinToString("\n\n")
+                if (finalReason == "length") {
+                    finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
+                }
+                recordUsage(
+                    context,
+                    if (!usageEstimated) promptTotal else (messages.toString().length / 4).toLong(),
+                    if (!usageEstimated) completionTotal else (finalAnswer.length / 4).toLong(),
+                    usageEstimated
+                )
+                finalAnswer
             }
             main.post { callback(result) }
         }.start()
