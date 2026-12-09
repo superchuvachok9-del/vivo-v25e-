@@ -81,7 +81,9 @@ object AiProvider {
     }
 
     fun loadConversation(context: Context): List<AiChatMessage> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("conversation_v1", null) ?: return emptyList()
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("conversation_v1", null) ?: return emptyList()
+        val raw = decrypt(encrypted)
+        if (raw.isBlank()) return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
@@ -100,7 +102,7 @@ object AiProvider {
                 array.put(JSONObject().put("role", message.role).put("content", message.content))
             }
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("conversation_v1", array.toString()).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("conversation_v1", encrypt(array.toString())).apply()
     }
 
     fun clearConversation(context: Context) {
