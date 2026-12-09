@@ -187,7 +187,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("ЛИЧНЫЙ АРХИВ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Сохраняй важное", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                    Text("Документы, результаты, назначения и заметки.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Результаты, назначения, показатели и заметки. Импорт PDF и фотографий пока не подключён.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
                 Box(Modifier.size(55.dp).clip(RoundedCornerShape(18.dp)).background(VitalColors.surfaceSoft), contentAlignment = Alignment.Center) {
                     VitalTabIcon(3, true)
@@ -228,7 +228,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(record.category.uppercase(), Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(if (record.verified) "ПОДТВЕРЖДЕНО" else "НЕ ПРОВЕРЕНО", color = if (record.verified) VitalColors.success else VitalColors.warning, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(if (record.verified) "ПРОВЕРЕНО ТОБОЙ" else "НЕ ПРОВЕРЕНО", color = if (record.verified) VitalColors.success else VitalColors.warning, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(record.title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
                     if (record.value.isNotBlank()) Text("${record.value} ${record.unit}", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
@@ -260,7 +260,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                 LibraryTypeRow("Лабораторный результат", "Значение, единица, дата и референс", VitalColors.blue) { chosen = "Лабораторный результат"; showAdd = true }
                 LibraryTypeRow("Препарат или добавка", "Название, дозировка и схема приёма", VitalColors.terracotta) { chosen = "Препарат или добавка"; showAdd = true }
                 LibraryTypeRow("Измерение", "Например, вес или давление", VitalColors.turquoise) { chosen = "Измерение"; showAdd = true }
-                LibraryTypeRow("Заметка о самочувствии", "Симптомы и личные наблюдения", VitalColors.violet) { chosen = "Заметка о самочувствии"; showAdd = true }
+                LibraryTypeRow("Самочувствие", "Симптомы и личные наблюдения", VitalColors.violet) { chosen = "Самочувствие"; showAdd = true }
             }
         }
         item {
