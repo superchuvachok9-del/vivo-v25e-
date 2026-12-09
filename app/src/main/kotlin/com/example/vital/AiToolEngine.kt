@@ -3,6 +3,7 @@ package com.example.vital
 import android.content.Context
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Deterministic action boundary for VITAL.
@@ -15,9 +16,24 @@ data class VitalToolProposal(
     val requiresConfirmation: Boolean = true
 )
 
+data class VitalPendingAction(
+    val id: String,
+    val name: String,
+    val recordId: String,
+    val record: HealthRecord,
+    val summary: String
+)
+
+data class VitalActionResult(
+    val name: String,
+    val record: HealthRecord?,
+    val summary: String
+)
+
 object AiToolEngine {
     private const val PREFS = "vital_ai_tool_state"
     private const val PENDING_KEY = "pending_record_v1"
+    private const val PENDING_ACTION_KEY = "pending_action_v1"
 
     fun proposeSave(record: HealthRecord): VitalToolProposal = VitalToolProposal(
         name = "create_record",
@@ -89,6 +105,212 @@ object AiToolEngine {
     fun discardPending(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(PENDING_KEY).commit()
+    }
+
+
+    /**
+     * Validates model-proposed actions and stores exactly one encrypted pending action.
+     * This method never mutates the record archive.
+     */
+    fun stageModelAction(
+        context: Context,
+        name: String,
+        arguments: Map<String, String>
+    ): Result<VitalPendingAction> = runCatching {
+        val spec = registry.firstOrNull { it.name == name }
+            ?: throw IllegalArgumentException("Неизвестное действие VITAL.")
+        require(!spec.readOnly && spec.requiresUserConfirmation) {
+            "Инструмент $name не является подтверждаемым действием."
+        }
+        require(arguments.keys.all { it in spec.allowedArguments }) {
+            "Действие содержит неизвестные аргументы."
+        }
+        val existingPending = loadPendingAction(context).getOrElse { throw it }
+        require(existingPending == null) {
+            "Уже есть неподтверждённое действие. Сначала подтверди или отмени его."
+        }
+
+        val records = HealthMemoryStore.loadResult(context).getOrElse { throw it }
+        val actionRecord: HealthRecord
+        val recordId: String
+        val summary: String
+        when (name) {
+            "create_record" -> {
+                val title = arguments["title"].orEmpty().trim()
+                val category = arguments["category"].orEmpty().trim()
+                val notes = arguments["notes"].orEmpty().trim()
+                require(title.isNotBlank() && category.isNotBlank() && notes.isNotBlank()) {
+                    "Для новой записи нужны название, категория и подробности."
+                }
+                require(title.length <= 160 && category.length <= 80 && notes.length <= 4000) {
+                    "Содержание новой записи слишком велико."
+                }
+                val date = arguments["date"].orEmpty().trim()
+                if (date.isNotBlank()) LocalDate.parse(date)
+                actionRecord = HealthRecord(
+                    id = UUID.randomUUID().toString(),
+                    category = category,
+                    title = title,
+                    value = arguments["value"].orEmpty().take(120),
+                    unit = arguments["unit"].orEmpty().take(40),
+                    date = date,
+                    notes = notes,
+                    source = "Подготовлено AI по явной команде пользователя; требует проверки",
+                    verified = false
+                )
+                recordId = actionRecord.id
+                summary = "Создать запись «$title» в категории «$category»."
+            }
+            "update_record" -> {
+                recordId = arguments["record_id"].orEmpty().trim()
+                require(recordId.isNotBlank()) { "Для изменения нужно указать ID записи." }
+                val current = records.firstOrNull { it.id == recordId }
+                    ?: throw IllegalArgumentException("Запись для изменения не найдена.")
+                val date = arguments["date"]?.trim() ?: current.date
+                if (date.isNotBlank()) LocalDate.parse(date)
+                actionRecord = current.copy(
+                    title = arguments["title"]?.trim()?.takeIf { it.isNotBlank() } ?: current.title,
+                    category = arguments["category"]?.trim()?.takeIf { it.isNotBlank() } ?: current.category,
+                    value = arguments["value"] ?: current.value,
+                    unit = arguments["unit"] ?: current.unit,
+                    date = date,
+                    notes = arguments["notes"] ?: current.notes,
+                    source = "Изменение предложено AI; требует подтверждения"
+                )
+                require(actionRecord.title.length <= 160 && actionRecord.category.length <= 80 &&
+                    actionRecord.notes.length <= 4000 && actionRecord.unit.length <= 40) {
+                    "Изменённая запись слишком велика."
+                }
+                summary = "Изменить запись «${current.title}»."
+            }
+            "delete_record" -> {
+                recordId = arguments["record_id"].orEmpty().trim()
+                require(recordId.isNotBlank()) { "Для удаления нужно указать ID записи." }
+                actionRecord = records.firstOrNull { it.id == recordId }
+                    ?: throw IllegalArgumentException("Запись для удаления не найдена.")
+                summary = "Удалить запись «${actionRecord.title}»."
+            }
+            else -> throw IllegalArgumentException("Действие $name пока не поддерживается.")
+        }
+
+        val pending = VitalPendingAction(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            recordId = recordId,
+            record = actionRecord,
+            summary = summary
+        )
+        val json = JSONObject()
+            .put("id", pending.id)
+            .put("name", pending.name)
+            .put("record_id", pending.recordId)
+            .put("summary", pending.summary)
+            .put("record", recordToJson(pending.record))
+        val encrypted = AiProvider.encryptLocalResult(json.toString()).getOrElse {
+            throw IllegalStateException("Не удалось зашифровать ожидающее действие.", it)
+        }
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(PENDING_ACTION_KEY, encrypted).commit()) {
+            "Не удалось сохранить ожидающее действие на устройстве."
+        }
+        pending
+    }
+
+    fun loadPendingAction(context: Context): Result<VitalPendingAction?> = runCatching {
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(PENDING_ACTION_KEY, null) ?: return@runCatching null
+        val raw = AiProvider.decryptLocalResult(encrypted).getOrElse { throw it }
+        val json = JSONObject(raw)
+        VitalPendingAction(
+            id = json.optString("id"),
+            name = json.optString("name"),
+            recordId = json.optString("record_id"),
+            record = recordFromJson(json.getJSONObject("record")),
+            summary = json.optString("summary")
+        ).also {
+            require(it.id.isNotBlank() && it.recordId.isNotBlank() &&
+                it.name in setOf("create_record", "update_record", "delete_record")) {
+                "Ожидающее действие повреждено или имеет неизвестный формат."
+            }
+        }
+    }
+
+    /**
+     * Applies one pending action after the UI has explicitly obtained confirmation.
+     * Create/update are idempotent by stable record ID; repeating a completed delete
+     * is treated as success when the target is already absent.
+     */
+    fun confirmPendingAction(context: Context): Result<VitalActionResult> {
+        val pending = loadPendingAction(context).getOrElse { return Result.failure(it) }
+            ?: return Result.failure(IllegalStateException("Нет ожидающего действия."))
+        val applied: Result<HealthRecord?> = when (pending.name) {
+            "create_record" -> HealthMemoryStore.save(context, pending.record).map { pending.record }
+            "update_record" -> updateRecord(context, pending.recordId, pending.record).map { it }
+            "delete_record" -> {
+                val records = HealthMemoryStore.loadResult(context)
+                    .getOrElse { return Result.failure(it) }
+                if (records.none { it.id == pending.recordId }) Result.success(null)
+                else deleteRecord(context, pending.recordId).map { null }
+            }
+            else -> Result.failure(IllegalArgumentException("Неизвестное ожидающее действие."))
+        }
+        return applied.mapCatching { saved ->
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(PENDING_ACTION_KEY).commit()
+            VitalActionResult(pending.name, saved, pending.summary)
+        }
+    }
+
+    fun discardPendingAction(context: Context): Result<Unit> = runCatching {
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(PENDING_ACTION_KEY).commit()) {
+            "Не удалось удалить черновик действия."
+        }
+    }
+
+    private fun recordToJson(record: HealthRecord): JSONObject = JSONObject()
+        .put("id", record.id)
+        .put("category", record.category)
+        .put("title", record.title)
+        .put("value", record.value)
+        .put("unit", record.unit)
+        .put("date", record.date)
+        .put("notes", record.notes)
+        .put("source", record.source)
+        .put("verified", record.verified)
+
+    private fun recordFromJson(json: JSONObject): HealthRecord = HealthRecord(
+        id = json.optString("id"),
+        category = json.optString("category"),
+        title = json.optString("title"),
+        value = json.optString("value"),
+        unit = json.optString("unit"),
+        date = json.optString("date"),
+        notes = json.optString("notes"),
+        source = json.optString("source"),
+        verified = json.optBoolean("verified", false)
+    )
+
+    fun requestedModelActions(text: String): Set<String> {
+        val q = text.trim().lowercase()
+        if (q.isBlank()) return emptySet()
+        val actions = linkedSetOf<String>()
+        if (allowsModelRecordSearch(text) ||
+            Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q)) {
+            actions.add("search_records")
+        }
+        if (Regex("(?iu)(запиши|сохрани|добавь\\s+(?:запись|заметку)|создай\\s+(?:запись|заметку)|добавить\\s+(?:запись|заметку)|save\\s+(?:this|a\\s+note)|create\\s+(?:a\\s+)?record)").containsMatchIn(q)) {
+            actions.add("create_record")
+        }
+        if (Regex("(?iu)(измени|изменить|исправь|обнови|отредактируй|поменяй|update|edit)").containsMatchIn(q)) {
+            actions.add("search_records")
+            actions.add("update_record")
+        }
+        if (Regex("(?iu)(удали|удалить|убери\\s+запись|delete|remove\\s+(?:this|the)\\s+record)").containsMatchIn(q)) {
+            actions.add("search_records")
+            actions.add("delete_record")
+        }
+        return actions
     }
 
     /** Direct save invoked by an explicit user action in the library UI. */
