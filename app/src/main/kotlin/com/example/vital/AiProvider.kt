@@ -679,9 +679,15 @@ object AiProvider {
                         for (call in calls) {
                             val resultText = when (call.name) {
                                 "search_records" -> AiToolEngine.executeReadOnly(
-                                    context, call.name, call.arguments
+                                    context, call.name, call.arguments.toMutableMap().apply {
+                                        if ("update_record" in allowedModelActions || "delete_record" in allowedModelActions) {
+                                            val requestedLimit = this["limit"]?.toIntOrNull() ?: 20
+                                            this["limit"] = requestedLimit.coerceAtLeast(2).coerceAtMost(100).toString()
+                                        }
+                                    }
                                 ).fold(
                                     onSuccess = { records ->
+                                        observedRecordIds.clear()
                                         records.forEach { observedRecordIds.add(it.id) }
                                         if (records.isEmpty()) "Локальных записей по запросу не найдено."
                                         else buildString {
@@ -703,6 +709,9 @@ object AiProvider {
                                 )
                                 "create_record", "update_record", "delete_record" -> {
                                     if (call.name != "create_record") {
+                                        require(observedRecordIds.size == 1) {
+                                            "Поиск вернул несколько записей или не нашёл ни одной. Уточни название записи, прежде чем менять или удалять её."
+                                        }
                                         require(call.arguments["record_id"] in observedRecordIds) {
                                             "Перед изменением или удалением найди запись в текущем запросе и используй её точный ID."
                                         }
