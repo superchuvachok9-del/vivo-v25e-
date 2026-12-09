@@ -295,18 +295,22 @@ object AiToolEngine {
         val q = text.trim().lowercase()
         if (q.isBlank()) return emptySet()
         val actions = linkedSetOf<String>()
-        if (allowsModelRecordSearch(text) ||
-            Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q)) {
+        val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:ищи|ищите|смотри|читай|используй|обращайся|search|read|use)\\b").containsMatchIn(q)
+        if (!deniesSearch && (allowsModelRecordSearch(text) ||
+            Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q))) {
             actions.add("search_records")
         }
-        if (Regex("(?iu)(запиши|сохрани|добавь\\s+(?:запись|заметку)|создай\\s+(?:запись|заметку)|добавить\\s+(?:запись|заметку)|save\\s+(?:this|a\\s+note)|create\\s+(?:a\\s+)?record)").containsMatchIn(q)) {
+        val deniesCreate = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:записывай|запиши|сохраняй|сохрани|добавляй|добавь|создавай|создай|save|create)\\b").containsMatchIn(q)
+        if (!deniesCreate && Regex("(?iu)(запиши|сохрани|добавь\\s+(?:запись|заметку)|создай\\s+(?:запись|заметку)|добавить\\s+(?:запись|заметку)|save\\s+(?:this|a\\s+note)|create\\s+(?:a\\s+)?record)").containsMatchIn(q)) {
             actions.add("create_record")
         }
-        if (Regex("(?iu)(измени|изменить|исправь|обнови|отредактируй|поменяй|update|edit)").containsMatchIn(q)) {
+        val deniesUpdate = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:изменяй|измени|исправляй|исправь|обновляй|обнови|редактируй|отредактируй|поменяй|update|edit)\\b").containsMatchIn(q)
+        if (!deniesUpdate && Regex("(?iu)(измени|изменить|исправь|обнови|отредактируй|поменяй|update|edit)").containsMatchIn(q)) {
             actions.add("search_records")
             actions.add("update_record")
         }
-        if (Regex("(?iu)(удали|удалить|убери\\s+запись|delete|remove\\s+(?:this|the)\\s+record)").containsMatchIn(q)) {
+        val deniesDelete = Regex("(?iu)(?:не|don't|do not|never)\\s+(?:удаляй|удали|убирай|убери|delete|remove)\\b").containsMatchIn(q)
+        if (!deniesDelete && Regex("(?iu)(удали|удалить|убери\\s+запись|delete|remove\\s+(?:this|the)\\s+record)").containsMatchIn(q)) {
             actions.add("search_records")
             actions.add("delete_record")
         }
@@ -367,9 +371,8 @@ object AiToolEngine {
     )
 
     /**
-     * Only the read-only tool is executable through generic dispatch today.
-     * Write tools deliberately return a policy error; their dedicated UI flows
-     * must create a preview and obtain confirmation before calling mutations.
+     * Generic dispatch remains read-only. Model write proposals use stageModelAction(),
+     * which validates and encrypts a pending action without mutating the archive.
      */
     fun executeReadOnly(
         context: Context,
@@ -405,6 +408,7 @@ object AiToolEngine {
     fun allowsModelRecordSearch(text: String): Boolean {
         val normalized = text.trim().lowercase()
         if (normalized.isBlank()) return false
+        if (Regex("(?iu)(?:не|don't|do not|never)\\s+(?:ищи|ищите|смотри|читай|используй|обращайся|search|read|use)\\b").containsMatchIn(normalized)) return false
         return Regex(
             "(?iu)(мои\\s+(?:личные\\s+)?(?:записи|данные|заметки)|моих\\s+(?:записях|данных|заметках)|по\\s+моим\\s+данным|в\\s+моей\\s+библиотеке|что\\s+я\\s+(?:сохранял|сохраняла|записывал|записывала)|что\\s+у\\s+меня\\s+сохранено|учитывая\\s+мои\\s+(?:записи|данные)|на\\s+основе\\s+моих\\s+(?:записей|данных)|my\\s+(?:saved\\s+)?(?:records|notes|data)|based\\s+on\\s+my\\s+(?:records|data))"
         ).containsMatchIn(normalized)
