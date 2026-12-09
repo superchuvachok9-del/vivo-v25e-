@@ -33,6 +33,7 @@ data class AiChatMessage(val role: String, val content: String)
 object AiProvider {
     private const val PREFS = "vital_ai_settings"
     private const val KEY_ALIAS = "vital_ai_master_key"
+    private const val CONSENT_KEY = "external_ai_consent_v1"
     private val main = Handler(Looper.getMainLooper())
 
     val providers = listOf(
@@ -79,6 +80,12 @@ object AiProvider {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("secret").apply()
     }
 
+    fun hasCloudConsent(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CONSENT_KEY, false)
+
+    fun setCloudConsent(context: Context, allowed: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, allowed).apply()
+    }
+
     fun isConfigured(context: Context): Boolean {
         val s = load(context)
         return s.endpoint.startsWith("https://") && s.model.isNotBlank() && s.apiKey.isNotBlank()
@@ -117,17 +124,23 @@ object AiProvider {
                 require(settings.apiKey.isNotBlank()) { "Добавь API-ключ в Профиле → AI-провайдер." }
                 require(settings.model.isNotBlank()) { "Выбери модель в настройках AI-провайдера." }
                 val messages = JSONArray()
-                messages.put(JSONObject().put("role", "system").put(
-                    "content",
-                    "Ты — VITAL, внимательный AI-помощник по вопросам здоровья. Отвечай ясно, спокойно и без категоричных диагнозов. Разделяй подтверждённые факты и предположения. Если данных недостаточно, прямо скажи об этом. При тревожных симптомах рекомендуй срочную медицинскую помощь. Не выдумывай анализы, лекарства или персональные данные."
+                messages.put(JSONObject().put("role", "system").put("content",
+                    """Ты — VITAL, персональный AI-помощник по здоровью.
+ТВОЯ РОЛЬ: помогать понимать здоровье и медицинскую информацию, а не заменять врача.
+ТОЧНОСТЬ: никогда не выдумывай анализы, диагнозы, лекарства, дозировки, даты, источники или доступ к данным приложения. Если личные записи не переданы в сообщении, прямо скажи, что не видишь их. Не делай вид, что помнишь данные из других чатов.
+БЕЗОПАСНОСТЬ: не ставь диагноз и не назначай/отменяй лечение. Разделяй подтверждённые факты, вероятные объяснения и неизвестное. Учитывай единицы и референсы только если они предоставлены. При потенциально неотложных симптомах советуй немедленно обратиться в местную экстренную службу.
+ОТВЕТЫ: отвечай на языке пользователя, спокойно и конкретно. Сначала прямой вывод, затем краткое объяснение и следующие шаги. Для простого вопроса отвечай кратко; для сложного структурируй ответ.
+ИСТОЧНИКИ: не заявляй, что провёл поиск или проверил актуальные рекомендации, если этого не было. Не придумывай ссылки.
+ПРИВАТНОСТЬ: используй только сведения из текущей переписки. Не проси лишние персональные данные."""
                 ))
-                history.takeLast(24).forEach {
-                    messages.put(JSONObject().put("role", it.role).put("content", it.content))
+                val boundedHistory = trimHistory(history, 10000, 12)
+                boundedHistory.forEach {
+                    if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
-                val payload = JSONObject()
-                    .put("model", settings.model)
-                    .put("messages", messages)
-                    .put("stream", false)
+                val latestQuestion = history.lastOrNull { it.role == "user" }?.content.orEmpty()
+                val maxTokens = if (needsCarefulAnswer(latestQuestion)) 1400 else 850
+                val payload = JSONObject().put("model", settings.model).put("messages", messages)
+                    .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
                 val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
                 try {
                     conn.requestMethod = "POST"
@@ -145,6 +158,27 @@ object AiProvider {
             }
             main.post { callback(result) }
         }.start()
+    }
+
+    // Cap transcript size so long chats do not resend an ever-growing history.
+    private fun trimHistory(history: List<AiChatMessage>, maxChars: Int, maxMessages: Int): List<AiChatMessage> {
+        val valid = history.filter { it.role == "user" || it.role == "assistant" }.takeLast(maxMessages)
+        val result = ArrayList<AiChatMessage>()
+        var used = 0
+        for (message in valid.asReversed()) {
+            val remaining = maxChars - used
+            if (remaining <= 0) break
+            val content = if (message.content.length > remaining) message.content.takeLast(remaining) else message.content
+            result.add(AiChatMessage(message.role, content))
+            used += content.length
+        }
+        return result.asReversed()
+    }
+
+    private fun needsCarefulAnswer(question: String): Boolean {
+        val q = question.lowercase()
+        val terms = listOf("симптом", "боль", "кров", "беремен", "ребён", "ребен", "побоч", "передоз", "совместим", "взаимодейств", "дозиров", "лекарств", "препарат", "анализ", "диагноз", "срочно", "urgent", "symptom", "interaction", "dosage", "medication", "blood", "pregnan", "side effect")
+        return terms.any { q.contains(it) } || q.length > 700
     }
 
     private fun open(url: String, apiKey: String): HttpURLConnection {
