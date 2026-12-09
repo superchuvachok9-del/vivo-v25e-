@@ -30,6 +30,13 @@ data class AiProviderOption(val id: String, val name: String, val endpoint: Stri
 
 data class AiChatMessage(val role: String, val content: String)
 
+data class AiUsageStats(
+    val promptTokens: Long = 0,
+    val completionTokens: Long = 0,
+    val requests: Int = 0,
+    val estimated: Boolean = false
+)
+
 object AiProvider {
     private const val PREFS = "vital_ai_settings"
     private const val KEY_ALIAS = "vital_ai_master_key"
@@ -142,9 +149,31 @@ object AiProvider {
         }.start()
     }
 
+    fun loadUsage(context: Context): AiUsageStats {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return AiUsageStats(
+            promptTokens = prefs.getLong("usage_prompt_tokens", 0),
+            completionTokens = prefs.getLong("usage_completion_tokens", 0),
+            requests = prefs.getInt("usage_requests", 0),
+            estimated = prefs.getBoolean("usage_estimated", false)
+        )
+    }
+
+    private fun recordUsage(context: Context, prompt: Long, completion: Long, estimated: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong("usage_prompt_tokens", prefs.getLong("usage_prompt_tokens", 0) + prompt)
+            .putLong("usage_completion_tokens", prefs.getLong("usage_completion_tokens", 0) + completion)
+            .putInt("usage_requests", prefs.getInt("usage_requests", 0) + 1)
+            .putBoolean("usage_estimated", estimated || prefs.getBoolean("usage_estimated", false))
+            .apply()
+    }
+
     fun send(
+        context: Context,
         settings: AiProviderSettings,
         history: List<AiChatMessage>,
+        contextSummary: String = "",
         callback: (Result<String>) -> Unit
     ) {
         Thread {
@@ -162,7 +191,15 @@ object AiProvider {
 ИСТОЧНИКИ: не заявляй, что провёл поиск или проверил актуальные рекомендации, если этого не было. Не придумывай ссылки.
 ПРИВАТНОСТЬ: используй только сведения из текущей переписки. Не проси лишние персональные данные."""
                 ))
-                val boundedHistory = trimHistory(history, 10000, 12)
+                if (contextSummary.isNotBlank()) {
+                    messages.put(JSONObject().put("role", "system").put(
+                        "content",
+                        "КОНТЕКСТ ИЗ ПРЕДЫДУЩЕЙ ПЕРЕПИСКИ (краткая локальная сводка; это не подтверждённые медицинские факты):\\n" +
+                            contextSummary.take(2800) +
+                            "\\nИспользуй как вспомогательный контекст. Если сведения противоречат текущему сообщению, уточни у пользователя."
+                    ))
+                }
+                val boundedHistory = trimHistory(history, 9000, 8)
                 boundedHistory.forEach {
                     if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
@@ -178,6 +215,16 @@ object AiProvider {
                     conn.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
                     val body = readBody(conn)
                     val root = JSONObject(body)
+                    val usage = root.optJSONObject("usage")
+                    val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
+                    val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
+                    val estimated = promptTokens < 0 || completionTokens < 0
+                    recordUsage(
+                        context,
+                        if (promptTokens >= 0) promptTokens else (messages.toString().length / 4).toLong(),
+                        if (completionTokens >= 0) completionTokens else 0L,
+                        estimated
+                    )
                     val choices = root.optJSONArray("choices")
                     val message = choices?.optJSONObject(0)?.optJSONObject("message")
                     val answer = message?.optString("content").orEmpty()
@@ -244,6 +291,10 @@ object AiProvider {
         )
         return generator.generateKey()
     }
+
+    fun encryptLocal(value: String): String? = encrypt(value)
+
+    fun decryptLocal(value: String?): String = decrypt(value)
 
     private fun encrypt(value: String): String? {
         if (value.isBlank()) return null
