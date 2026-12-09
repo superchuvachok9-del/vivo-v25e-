@@ -51,6 +51,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var showModelList by remember { mutableStateOf(false) }
     var showApiKey by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf("") }
+    var usageStats by remember { mutableStateOf(AiProvider.loadUsage(context)) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
@@ -92,8 +93,10 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         onQuestionChange("")
         error = ""
         busy = true
-        AiProvider.send(settings, messages.toList()) { result ->
-            result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages) }
+        val contextPack = AiMemory.prepare(context, messages.toList())
+        AiProvider.saveConversation(context, messages)
+        AiProvider.send(context, settings, contextPack.recentMessages, contextPack.summary) { result ->
+            result.onSuccess { answer -> messages.add(AiChatMessage("assistant", answer)); AiProvider.saveConversation(context, messages); usageStats = AiProvider.loadUsage(context) }
                 .onFailure { error = it.message ?: "Не удалось получить ответ." }
             busy = false
         }
@@ -121,7 +124,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             }
             Spacer(Modifier.width(7.dp))
-            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); AiProvider.clearConversation(context); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { messages.clear(); AiProvider.clearConversation(context); AiMemory.clear(context); error = "" }.padding(8.dp), contentAlignment = Alignment.Center) {
                 Text("＋", color = VitalColors.mint, fontSize = 22.sp)
             }
         }
@@ -235,7 +238,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (configured) "Ответы могут содержать ошибки · проверь важные решения" else "Сначала подключи модель", Modifier.weight(1f), color = VitalColors.textMuted, fontSize = 9.sp)
+                Text(if (configured) "≈ ${usageStats.promptTokens + usageStats.completionTokens} токенов · ${usageStats.requests} запросов" else "Сначала подключи модель", Modifier.weight(1f), color = VitalColors.textMuted, fontSize = 9.sp)
                 Text("Настройки", color = VitalColors.mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { showSettings = true }.padding(4.dp))
             }
             if (cloudConsent) {
