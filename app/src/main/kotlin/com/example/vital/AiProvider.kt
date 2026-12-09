@@ -413,8 +413,29 @@ object AiProvider {
         return generator.generateKey()
     }
 
-    fun encryptLocal(value: String): String? = encrypt(value)
+    // Strict variants are used for personal health data. Crypto failures
+    // must never be converted into empty values that could overwrite records.
+    fun encryptLocalResult(value: String): Result<String> = runCatching {
+        require(value.isNotEmpty()) { "Нельзя зашифровать пустое содержимое." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val encrypted = cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))
+        Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
 
+    fun decryptLocalResult(value: String?): Result<String> = runCatching {
+        require(!value.isNullOrBlank()) { "Зашифрованные данные отсутствуют." }
+        val bytes = Base64.decode(value, Base64.NO_WRAP)
+        require(bytes.size > 12) { "Зашифрованные данные повреждены." }
+        val iv = bytes.copyOfRange(0, 12)
+        val encrypted = bytes.copyOfRange(12, bytes.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
+        String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+    }
+
+    // Legacy helpers remain for non-critical callers.
+    fun encryptLocal(value: String): String? = encrypt(value)
     fun decryptLocal(value: String?): String = decrypt(value)
 
     private fun encrypt(value: String): String? {
