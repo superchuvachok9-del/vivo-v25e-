@@ -18,6 +18,17 @@ and installing a debug build.
 - [ ] Disable cloud consent, then issue a contextual save. Expected: no cloud request and no
       raw-transcript save.
 
+## Tool registry and dispatch policy
+
+- [ ] Search: "покажи записи про сон". Expected: only local matching records are returned.
+- [ ] Search: "отыщи мои данные". Expected: validated read-only search with a bounded result count.
+- [ ] Call an unknown tool name. Expected: rejected without touching the archive.
+- [ ] Pass an unexpected argument to search_records. Expected: rejected.
+- [ ] Pass a limit below 1 or above 100. Expected: rejected.
+- [ ] Attempt generic dispatch of create_record, update_record, or delete_record.
+      Expected: rejected; no record is created, changed, or deleted.
+- [ ] Verify ordinary chat phrases such as "покажи мне пример" do not trigger record search.
+
 ## Confirmation recovery and idempotency
 
 - [ ] Create a contextual draft, close/reopen the app, and verify that the draft is restored.
