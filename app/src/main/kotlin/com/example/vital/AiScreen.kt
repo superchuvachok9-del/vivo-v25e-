@@ -403,7 +403,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                         }
                     }
                     Text("ПЕРЕКЛЮЧЕНИЕ МОДЕЛЕЙ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Text("Все модели продолжают один и тот же диалог: предыдущие сообщения и ответы VITAL сохраняются и передаются следующей модели как контекст.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Модели продолжают одну переписку: следующей модели передаются недавние сообщения и краткая локальная сводка. Очень длинная история ограничивается по объёму.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     Text("ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                     Box {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).clickable { showProviderMenu = true }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
