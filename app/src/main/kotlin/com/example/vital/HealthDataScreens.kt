@@ -170,15 +170,17 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                                 )
                             }
                             Text("Удалить", Modifier.clickable {
-                                ReminderScheduler.cancel(context, reminder.id)
                                 ReminderStore.delete(context, reminder.id)
-                                    .onSuccess { reminders = ReminderStore.loadResult(context).getOrDefault(reminders) }
+                                    .onSuccess {
+                                        ReminderScheduler.cancel(context, reminder.id)
+                                        reminders = ReminderStore.loadResult(context).getOrDefault(reminders)
+                                    }
                                     .onFailure { reminderStorageError = it.message ?: "Не удалось удалить напоминание." }
                             }.padding(8.dp), color = VitalColors.terracotta, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
-                Text("Текст напоминания не показывается на экране блокировки — уведомление предлагает открыть VITAL. Android может доставить его с задержкой из-за энергосбережения.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Текст напоминания не показывается на экране блокировки. Android может доставить уведомление с задержкой из-за энергосбережения.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
