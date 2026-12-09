@@ -51,8 +51,11 @@ object AiProvider {
 
     fun load(context: Context): AiProviderSettings {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val providerId = p.getString("provider_id", "openrouter") ?: "openrouter"
-        val endpoint = p.getString("endpoint", endpointFor(providerId)) ?: endpointFor(providerId)
+        val oldEndpoint = p.getString("endpoint", null)
+        val providerId = p.getString("provider_id", null)
+            ?: providers.firstOrNull { it.endpoint == oldEndpoint }?.id
+            ?: "openrouter"
+        val endpoint = endpointFor(providerId)
         return AiProviderSettings(
             endpoint = endpoint,
             model = p.getString("model", "") ?: "",
