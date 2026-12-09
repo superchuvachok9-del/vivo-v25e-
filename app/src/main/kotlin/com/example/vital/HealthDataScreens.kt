@@ -93,7 +93,7 @@ fun DataScreen(modifier: Modifier) {
         item { SectionHeading("Категории") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                CategoryRow("Анализы и документы", "PDF, фото или ручной ввод", VitalColors.turquoise.let { { showAdd = true } })
+                CategoryRow("Анализы и документы", "PDF, фото или ручной ввод") { showAdd = true }
                 CategoryRow("Препараты и добавки", "Название, вещество и дозировка") { showAdd = true }
                 CategoryRow("Питание", "Продукты, блюда и дневник") { showAdd = true }
                 CategoryRow("Измерения", "Давление, вес и другие показатели") { showAdd = true }
