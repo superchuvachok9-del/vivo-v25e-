@@ -115,3 +115,23 @@ VITAL уже является работающим MVP: навигация, AI-�
 - Последний ручной smoke-test от пользователя ранее проходил на предшествующей версии; он не подтверждает последние изменения.
 
 Главная рекомендация: не расширять количество вкладок и AI-агентов, пока не устранены риски сохранности данных и не введена надёжная модель записей. Именно это превратит VITAL из работающего прототипа в продукт, которому можно доверять.
+
+## Remediation update — 2026-12-09
+
+### Completed in source (not yet device-tested)
+- Added strict Result-based AES-GCM encrypt/decrypt methods for the health archive.
+- Strict archive reads now distinguish a genuinely absent archive from unreadable ciphertext, invalid JSON, and malformed records.
+- Strict decryption checks for the existing Android Keystore key and does not silently generate a replacement key when an old archive cannot be decrypted.
+- Health record save and delete now read the existing archive first and abort on read/decryption/parse errors.
+- Encryption and SharedPreferences commit failures are surfaced; the previous archive is not replaced when encryption fails.
+- Removed the silent 300-record truncation from health archive writes.
+- Export now fails visibly instead of exporting a misleading empty archive after a read failure.
+- Health, Data, and Home screens surface archive read errors; Data screen blocks ordinary save/delete while the archive is unreadable.
+- AI explicit-save, confirmation-save, and “save answer as note” flows now report failure instead of claiming that a record was saved.
+- Explicit “delete all records” remains available as a deliberate destructive action and reports whether Android confirmed the removal.
+
+### Remaining limitations
+- The archive is still one encrypted JSON value in SharedPreferences. A transactional SQLite/Room migration, versioned schema, recoverable backup/export flow, and corruption-recovery UX are still needed.
+- The legacy read-only load() accessor remains for compatibility and returns an empty list on failure. New code that makes decisions or performs mutations should use loadResult(); mutations already use the strict path.
+- SharedPreferences is not an ideal long-term store for a growing medical history. Although the 300-record truncation is removed, storage size and write latency still need a database migration.
+- No Android build, emulator run, or device smoke test has been performed for this remediation. Static source checks only; CodeAssist compatibility must be confirmed by the user’s next build/device test.
