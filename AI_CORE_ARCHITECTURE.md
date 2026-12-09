@@ -48,10 +48,10 @@ references, not runtime dependencies.
 
 ## Next implementation stages
 
-1. Add provider capability detection and structured-output/function-calling adapters rather
-   than assuming every OpenAI-compatible endpoint supports identical features.
+1. Connect the new OpenAI-compatible function schema and strict `tool_calls` parser to the
+   request loop, with a fallback for providers/models that reject the `tools` parameter.
 2. Add schema-versioned action envelopes with typed arguments, validation errors, and
-   idempotency keys; map provider tool-call payloads into the local registry.
+   idempotency keys; route parsed calls through the local registry.
 3. Expose update and delete as controlled chat actions with preview and confirmation.
 4. Replace extractive chat summaries with stable message IDs and summary ranges.
 5. Add automated tests for parser intent, malformed model output, confirmation recovery,
