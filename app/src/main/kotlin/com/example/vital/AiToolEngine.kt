@@ -101,6 +101,87 @@ object AiToolEngine {
         return HealthMemoryStore.save(context, record).map { record }
     }
 
+    /**
+     * Small provider-independent tool registry. Model/provider output is never
+     * executed directly: every call is validated and routed through this catalog.
+     */
+    data class ToolSpec(
+        val name: String,
+        val description: String,
+        val readOnly: Boolean,
+        val requiresUserConfirmation: Boolean,
+        val allowedArguments: Set<String>
+    )
+
+    val registry: List<ToolSpec> = listOf(
+        ToolSpec(
+            name = "search_records",
+            description = "Найти записи в локальной библиотеке VITAL.",
+            readOnly = true,
+            requiresUserConfirmation = false,
+            allowedArguments = setOf("query", "limit")
+        ),
+        ToolSpec(
+            name = "create_record",
+            description = "Подготовить черновик новой записи. Сохранение требует явного подтверждения пользователя.",
+            readOnly = false,
+            requiresUserConfirmation = true,
+            allowedArguments = setOf("title", "category", "value", "unit", "date", "notes")
+        ),
+        ToolSpec(
+            name = "update_record",
+            description = "Предложить изменение существующей записи. Требуется просмотр и подтверждение.",
+            readOnly = false,
+            requiresUserConfirmation = true,
+            allowedArguments = setOf("record_id", "title", "category", "value", "unit", "date", "notes")
+        ),
+        ToolSpec(
+            name = "delete_record",
+            description = "Предложить удаление существующей записи. Требуется отдельное подтверждение.",
+            readOnly = false,
+            requiresUserConfirmation = true,
+            allowedArguments = setOf("record_id")
+        )
+    )
+
+    /**
+     * Only the read-only tool is executable through generic dispatch today.
+     * Write tools deliberately return a policy error; their dedicated UI flows
+     * must create a preview and obtain confirmation before calling mutations.
+     */
+    fun executeReadOnly(
+        context: Context,
+        name: String,
+        arguments: Map<String, String>
+    ): Result<List<HealthRecord>> {
+        val spec = registry.firstOrNull { it.name == name }
+            ?: return Result.failure(IllegalArgumentException("Неизвестный инструмент VITAL: $name"))
+        if (!spec.readOnly) {
+            return Result.failure(IllegalStateException("Инструмент $name изменяет данные и не может выполняться автоматически."))
+        }
+        if (arguments.keys.any { it !in spec.allowedArguments }) {
+            return Result.failure(IllegalArgumentException("Инструмент $name получил неизвестные аргументы."))
+        }
+        val query = arguments["query"].orEmpty().trim()
+        if (query.length > 300) {
+            return Result.failure(IllegalArgumentException("Поисковый запрос слишком длинный."))
+        }
+        val limit = arguments["limit"]?.toIntOrNull() ?: 20
+        if (limit !in 1..100) {
+            return Result.failure(IllegalArgumentException("Лимит поиска должен быть от 1 до 100."))
+        }
+        return searchRecords(context, query, limit)
+    }
+
+    /** Recognizes only explicit requests to search the user's own saved records. */
+    fun detectSearchQuery(text: String): String? {
+        val normalized = text.trim()
+        val match = Regex(
+            "(?iu)^(?:найди|покажи|отыщи|поиск(?:ай)?)\\s+(?:(?:мои|в моих|все мои)\\s+)?(?:записи|заметки|данные)(?:\\s+(?:о|об|про|по)\\s+(.+))?$"
+        ).matchEntire(normalized) ?: return null
+        return match.groupValues.getOrNull(1).orEmpty().trim().take(300)
+    }
+
     /** Read-only search. Returns only matching local records. */
     fun searchRecords(context: Context, query: String, limit: Int = 20): Result<List<HealthRecord>> =
         HealthMemoryStore.loadResult(context).map { records ->
