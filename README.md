@@ -24,7 +24,7 @@ Open the AI tab, tap **AI / Settings**, choose a provider, paste its API key, lo
 
 The API key is encrypted locally with Android Keystore. Chat transcript and compact conversation memory are also encrypted locally. Requests are sent directly from the device to the configured provider. The provider receives the messages and context that VITAL includes in a request.
 
-Before the first cloud request, VITAL asks for consent. Local health records are never attached by default. In AI settings, the user can separately opt in to sharing only records explicitly marked as verified by the user. This is a separate permission and can be disabled at any time.
+Before sending a conversation to a cloud provider, VITAL asks for consent separately for that provider. Local health records are never attached by default. In AI settings, the user can separately opt in to sharing only records explicitly marked as verified by the user; this permission is also stored separately for each provider. Both permissions can be revoked. Deleting a provider's saved credentials also removes its saved connection profiles and associated permissions.
 
 The current network client uses the OpenAI-compatible Chat Completions format:
 - `GET {endpoint}/models`
@@ -54,8 +54,8 @@ Implemented:
 - Explicit commands such as “запиши мой вес 80 кг” create a local record without requiring a cloud request. The record is marked unverified and can be edited or deleted.
 - Explicitly saved free-text notes are categorized into medication, lab, nutrition, wellbeing or general notes when recognizable.
 - Encrypted local health record storage.
-- JSON export of the health-record library through Android's share sheet, and a confirmed action to delete all health records.
-- Separate opt-in before verified health records can be added to AI context.
+- JSON text export of the health-record library through Android's share sheet, and a confirmed action to delete all health records. File-based export/import is not implemented yet.
+- Separate provider-scoped opt-in before verified-by-user health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
 - In-chat provider, API key and model configuration.
 - Up to 20 saved AI connection profiles with locally encrypted credentials; switching profiles restores provider, model and key.
