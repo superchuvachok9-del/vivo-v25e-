@@ -229,6 +229,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     Text("VITAL AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
                     Text("Твой помощник", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                     Text(if (configured) model else "Модель не подключена", color = if (configured) VitalColors.success else VitalColors.textMuted, fontSize = 10.sp, maxLines = 1)
+                    Text(if (configured) "≈ ${usageStats.promptTokens + usageStats.completionTokens} токенов · ${usageStats.requests} запросов" else "Подключи модель в настройках", color = VitalColors.textMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
             Box(Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showSettings = true }.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -310,17 +311,6 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("VITAL", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Text(message.content, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
-                                Text(
-                                    "＋ Сохранить ответ как заметку",
-                                    color = VitalColors.mint,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable {
-                                        VitalBrain.saveAssistantNote(context, message.content)
-                                            .onSuccess { notice = "Ответ сохранён в разделе «Данные» как заметка. Проверь содержание перед использованием." }
-                                            .onFailure { notice = "Не удалось сохранить заметку: ${it.message ?: "ошибка архива"}" }
-                                    }.padding(vertical = 5.dp)
-                                )
                             }
                         }
                     }
@@ -375,13 +365,6 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                 ) {
                     Text("↑", color = if (question.isBlank() || busy) VitalColors.textMuted else Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (configured) "≈ ${usageStats.promptTokens + usageStats.completionTokens} токенов · ${usageStats.requests} запросов" else "Сначала подключи модель", Modifier.weight(1f), color = VitalColors.textMuted, fontSize = 9.sp)
-                Text("Настройки", color = VitalColors.mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { showSettings = true }.padding(4.dp))
-            }
-            if (cloudConsent) {
-                Text("Облачная отправка разрешена · отозвать", color = VitalColors.textMuted, fontSize = 9.sp, modifier = Modifier.clickable { AiProvider.setCloudConsent(context, false, activeProviderId); cloudConsent = false }.padding(vertical = 2.dp))
             }
         }
     }
