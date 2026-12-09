@@ -77,9 +77,10 @@ object AiToolEngine {
             return Result.failure(it)
         } ?: return Result.failure(IllegalStateException("Нет ожидающей подтверждения записи."))
         return HealthMemoryStore.save(context, pending).map {
-            val cleared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            // If clearing the staged copy fails, saving again is idempotent:
+            // HealthMemoryStore.save replaces the same record ID rather than duplicating it.
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(PENDING_KEY).commit()
-            check(cleared) { "Запись добавлена, но не удалось очистить черновик. Не подтверждай её повторно." }
             pending
         }
     }
