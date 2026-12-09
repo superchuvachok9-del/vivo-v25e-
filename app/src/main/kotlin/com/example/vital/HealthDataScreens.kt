@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
+    val context = LocalContext.current
+    val records = remember { HealthMemoryStore.load(context) }
+    val measurements = records.count { it.category.contains("Измерение", ignoreCase = true) }
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 21.dp),
         verticalArrangement = Arrangement.spacedBy(21.dp),
@@ -63,9 +66,9 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.fillMaxWidth()) {
-                HealthStat(Modifier.weight(1f), "ЗАПИСИ", "—", "пока нет", VitalColors.turquoise)
+                HealthStat(Modifier.weight(1f), "ЗАПИСИ", records.size.toString(), if (records.isEmpty()) "пока нет" else "в архиве", VitalColors.turquoise)
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
-                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", "—", "пока нет", VitalColors.terracotta)
+                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurements.toString(), if (measurements == 0) "пока нет" else "записано", VitalColors.terracotta)
                 Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
                 HealthStat(Modifier.weight(1f), "ТРЕНДЫ", "—", "нет динамики", VitalColors.violet)
             }
@@ -99,15 +102,21 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ИСТОРИЯ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text("Последние события", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(VitalColors.terracotta))
-                        Box(Modifier.width(1.dp).height(55.dp).background(VitalColors.border))
-                    }
-                    Spacer(Modifier.width(13.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Твоя история начнётся здесь", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text("Добавленные анализы, измерения и заметки появятся в хронологическом порядке.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                if (records.isEmpty()) {
+                    Text("Твоя история начнётся здесь. Добавленные анализы, измерения и заметки появятся в хронологическом порядке.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    records.take(5).forEach { record ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(9.dp).clip(CircleShape).background(VitalColors.terracotta))
+                                Box(Modifier.width(1.dp).height(42.dp).background(VitalColors.border))
+                            }
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(record.title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text(listOf(record.date, record.category, record.value, record.unit).filter { it.isNotBlank() }.joinToString(" · "), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
                 Row(
