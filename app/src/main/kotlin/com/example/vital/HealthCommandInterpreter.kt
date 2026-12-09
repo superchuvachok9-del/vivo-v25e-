@@ -56,7 +56,7 @@ object HealthCommandInterpreter {
         val pressure = match(Regex("(?:давление|артериальное давление)\\D{0,24}([0-9]{2,3})\\s*[/\\\\-]\\s*([0-9]{2,3})"))
         if (pressure != null) return record("Артериальное давление", "${pressure.groupValues[1]}/${pressure.groupValues[2]}", "мм рт. ст.")
 
-        val wellbeing = Regex("(?iu)(я\\s+(сегодня\\s+)?(плохо спал[а]?|не выспалс[яь]|устал[а]?|чувствую себя)|у меня\\s+(болит|тошнит|головокружение)|сегодня\\s+(болит|тошнит|чувствую себя))").containsMatchIn(normalized)
+        val wellbeing = Regex("(?iu)(я\\s+(сегодня\\s+)?(плохо спал[а]?|не выспал(ся|ась)|устал[а]?|чувствую себя)|у меня\\s+(болит|тошнит|головокружение)|сегодня\\s+(болит|тошнит|чувствую себя))").containsMatchIn(normalized)
         if (wellbeing) {
             return HealthRecord(
                 category = "Самочувствие",
@@ -73,9 +73,24 @@ object HealthCommandInterpreter {
 
     private fun noteRecord(text: String): HealthRecord {
         val content = text.replace(saveVerb, "").trim().trim(',', ':', '.', ' ')
+        val lower = content.lowercase()
+        val category = when {
+            listOf("лекарств", "препарат", "таблет", "витамин", "добавк").any { lower.contains(it) } -> "Препарат или добавка"
+            listOf("анализ", "глюкоз", "холестерин", "гемоглобин", "ферритин", "результат").any { lower.contains(it) } -> "Лабораторный результат"
+            listOf("съел", "съела", "выпил", "выпила", "завтрак", "обед", "ужин", "питани", "калори").any { lower.contains(it) } -> "Питание"
+            listOf("сон", "спал", "спала", "самочувств", "болит", "симптом").any { lower.contains(it) } -> "Самочувствие"
+            else -> "Другое"
+        }
+        val title = when (category) {
+            "Препарат или добавка" -> "Запись о препарате"
+            "Лабораторный результат" -> "Результат анализа"
+            "Питание" -> "Запись о питании"
+            "Самочувствие" -> "Запись о самочувствии"
+            else -> "Заметка из чата VITAL"
+        }
         return HealthRecord(
-            category = "Другое",
-            title = "Заметка из чата VITAL",
+            category = category,
+            title = title,
             date = LocalDate.now().toString(),
             notes = content.ifBlank { text.trim() },
             source = "Сохранено по явной команде пользователя",
