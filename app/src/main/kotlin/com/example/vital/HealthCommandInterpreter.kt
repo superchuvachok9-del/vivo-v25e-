@@ -24,7 +24,11 @@ object HealthCommandInterpreter {
     fun detect(text: String, history: List<AiChatMessage> = emptyList()): Detection? {
         if (negativeSaveIntent.containsMatchIn(text)) return null
         val explicit = saveVerb.containsMatchIn(text)
-        if (explicit && contextualSaveIntent.containsMatchIn(text) &&
+        // Ordinary conversation is never a save request. Even clearly parsed
+        // measurements or wellbeing statements stay in chat unless the user
+        // explicitly asks VITAL to store them.
+        if (!explicit) return null
+        if (contextualSaveIntent.containsMatchIn(text) &&
             !Regex("(?iu)\\b(мой вес|мой рост|пульс|давление|температура)\\b").containsMatchIn(text)
         ) {
             // Intent detection must not depend on the local parser understanding
