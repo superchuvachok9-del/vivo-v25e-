@@ -1,0 +1,53 @@
+# VITAL AI Core — manual regression plan
+
+This checklist is intended for the current CodeAssist Android project. It is not a claim
+that these tests have already been run. Execute after pulling the latest repository state
+and installing a debug build.
+
+## Privacy and save intent
+
+- [ ] Send: "Сегодня плохо спал". Expected: normal chat handling; no save draft, no save prompt,
+      no new Health Memory record.
+- [ ] Send: "Вес 80 кг". Expected: normal chat handling; no save draft and no new record.
+- [ ] Send: "Запиши мой вес 80 кг". Expected: explicit local save through AiToolEngine.
+- [ ] Send: "Не записывай, просто обсуждаем". Expected: no save action.
+- [ ] Send: "Запиши это" after a clear preceding discussion. Expected: structured draft based
+      only on known context; no write before confirmation.
+- [ ] Send: "Запиши это" with no identifiable subject. Expected: clarification/error; never
+      save the command itself as the note content.
+- [ ] Disable cloud consent, then issue a contextual save. Expected: no cloud request and no
+      raw-transcript save.
+
+## Confirmation recovery and idempotency
+
+- [ ] Create a contextual draft, close/reopen the app, and verify that the draft is restored.
+- [ ] Confirm the same draft twice (including process restart between attempts). Expected:
+      one record with the same stable ID, not duplicate records.
+- [ ] Force a local storage write failure. Expected: no success message and draft remains.
+- [ ] Force draft cleanup failure after a successful archive write. Expected: successful save
+      is not falsely reported as failed; a later retry remains idempotent.
+- [ ] Decline a draft. Expected: pending draft is discarded and no record is created.
+- [ ] Send an unrelated message while a draft is pending. Expected: VITAL asks to resolve
+      the pending confirmation and does not silently discard it.
+
+## Archive integrity
+
+- [ ] Open the data library with an empty archive. Expected: valid empty state.
+- [ ] Simulate unreadable ciphertext or a missing Keystore key. Expected: visible error;
+      no operation may overwrite the existing archive.
+- [ ] Update and delete a record, then reopen the app and verify the resulting archive.
+- [ ] Export and re-import a backup. Expected: existing record IDs are not duplicated.
+
+## Provider and response handling
+
+- [ ] Test each configured provider with a known supported model.
+- [ ] Test an unsupported model/API protocol. Expected: clear compatibility error, not
+      a misleading empty assistant response.
+- [ ] Trigger a response with finish_reason=length. Expected: continuation without repeating
+      the already generated part.
+- [ ] Revoke cloud consent. Expected: next request asks for consent and sends no prompt.
+
+## Verification status
+
+No Android build or device test is implied by this document. Record the device, Android
+version, CodeAssist version, provider/model, and result for each executed test.
