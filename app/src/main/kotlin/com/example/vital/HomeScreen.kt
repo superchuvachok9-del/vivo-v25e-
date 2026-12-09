@@ -97,7 +97,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     HomeMetric(Modifier.weight(1f), "ЗАПИСИ", healthRecords.size.toString(), if (healthRecords.isEmpty()) "добавь первую" else "в личной истории", VitalColors.turquoise)
-                    HomeMetric(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurementCount.toString(), if (measurementCount < 2) "нужны для динамики" else "есть данные для анализа", VitalColors.terracotta)
+                    HomeMetric(Modifier.weight(1f), "ИЗМЕРЕНИЯ", measurementCount.toString(), "в личной истории", VitalColors.terracotta)
                 }
             }
         }
@@ -134,8 +134,8 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: (String?) -
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeCategory(Modifier.weight(1f), "Анализы", "Результаты и документы", Color(0xFF5579A8), "A") { onOpenData("Лабораторный результат") }
-                    HomeCategory(Modifier.weight(1f), "Препараты", "Приём и дозировки", VitalColors.terracotta, "+") { onOpenData("Препарат или добавка") }
+                    HomeCategory(Modifier.weight(1f), "Анализы", "Результаты и показатели", Color(0xFF5579A8), "A") { onOpenData("Лабораторный результат") }
+                    HomeCategory(Modifier.weight(1f), "Препараты", "Названия и дозировки", VitalColors.terracotta, "+") { onOpenData("Препарат или добавка") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HomeCategory(Modifier.weight(1f), "Питание", "Рацион и привычки", VitalColors.success, "N") { onOpenData("Питание") }
