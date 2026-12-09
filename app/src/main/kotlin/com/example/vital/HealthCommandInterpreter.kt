@@ -37,10 +37,10 @@ object HealthCommandInterpreter {
 
     private fun contextualRecord(command: String, history: List<AiChatMessage>): HealthRecord? {
         val context = history.takeLast(8).filter { it.content.isNotBlank() }
-        val previousText = context.joinToString("\\n") { it.content }.trim()
+        val previousText = context.joinToString("\n") { it.content }.trim()
         if (previousText.isBlank()) return null
 
-        val combined = (previousText + "\\n" + command).takeLast(6000)
+        val combined = (previousText + "\n" + command).takeLast(6000)
         val lower = combined.lowercase()
         val frequency = Regex("(?iu)(кажд(?:ый|ую)\\s+день|ежедневно|[0-9]+\\s*раза?\\s+в\\s+(?:неделю|день|месяц)|раз\\s+в\\s+(?:неделю|день|месяц))")
             .find(command)?.value
@@ -62,10 +62,10 @@ object HealthCommandInterpreter {
             else -> "Заметка по контексту диалога"
         }
         val details = buildString {
-            append("Сформировано из предыдущей переписки VITAL.\\n")
-            if (frequency != null) append("Частота/режим: ").append(frequency).append(".\\n")
+            append("Сформировано из предыдущей переписки VITAL.\n")
+            if (frequency != null) append("Частота/режим: ").append(frequency).append(".\n")
             append("Контекст для проверки: ").append(previousText.takeLast(3500))
-            if (frequency == null) append("\\nЧастота и расписание не указаны.")
+            if (frequency == null) append("\nЧастота и расписание не указаны.")
         }
         return HealthRecord(
             category = category,
