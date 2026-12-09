@@ -1,6 +1,6 @@
 # VITAL
 
-VITAL is an Android-first personal health companion, built as a native CodeAssist project (not a Gradle project).
+VITAL is an Android-first personal AI companion with a personal health and wellbeing library, reminders, and AI chat. It is built as a native CodeAssist project (not a Gradle project).
 
 ## Open in CodeAssist
 
@@ -45,7 +45,8 @@ Implemented:
 - Health records can be edited or deleted without creating duplicate entries.
 - Category-aware entry forms for lab results, medication/supplements, measurements, wellbeing, nutrition and free notes.
 - Dashboard category shortcuts open the matching entry form directly.
-- Category filters in the personal health library.
+- Dynamic category filters, full-text search across titles/values/notes/sources/dates, and newest/oldest sorting in the personal library.
+- Strict ISO date validation for newly created or edited records.
 - Health overview uses actual entered measurements; numeric trends are plotted only when at least two records share the same measurement title and unit. Non-numeric values such as blood pressure fractions are not misrepresented as a single numeric series.
 - Home dashboard counts and latest-record summary are based on the user's actual saved records, not sample statistics.
 - Assistant replies can be explicitly saved by the user into the personal library as unverified notes.
@@ -54,7 +55,10 @@ Implemented:
 - Explicit commands such as “запиши мой вес 80 кг” create a local record without requiring a cloud request. The record is marked unverified and can be edited or deleted.
 - Explicitly saved free-text notes are categorized into medication, lab, nutrition, wellbeing or general notes when recognizable.
 - Encrypted local health record storage.
-- JSON text export of the health-record library through Android's share sheet, and a confirmed action to delete all health records. File-based export/import is not implemented yet.
+- File-based JSON backup export through Android's document picker.
+- JSON backup restore with schema checks, a 5 MB input limit, and merge-by-ID behavior that never overwrites existing records.
+- Encrypted local reminders with one-time and daily scheduling, Android notifications, reboot rescheduling, and neutral lock-screen notification text.
+- Chat autoscroll, request retry after network failures, and confirmation before clearing the current conversation.
 - Separate provider-scoped opt-in before verified-by-user health records can be added to AI context.
 - Basic prompt/completion token accounting when the provider returns usage; otherwise approximate estimates.
 - In-chat provider, API key and model configuration.
@@ -70,6 +74,9 @@ Not implemented yet:
 - Theme, language and region switching (the profile currently identifies these as unfinished instead of presenting dead controls).
 - Robust model fallback and provider quota-aware routing.
 - Automated build and device validation.
+- Transactional database migration; the current encrypted archive still uses one SharedPreferences JSON value.
+- Multiple named conversations and chat archive management.
+- Reminder precision is subject to Android power management; alarms use an inexact-friendly API and can be delayed by battery-saving modes.
 
 ## Product principles
 
