@@ -534,7 +534,10 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                             notes = recordNotes.trim(),
                             verified = recordVerified
                         )
-                        HealthMemoryStore.save(context, updatedRecord)
+                        val saveResult = editingRecord?.let {
+                            AiToolEngine.updateRecord(context, it.id, updatedRecord).map { Unit }
+                        } ?: AiToolEngine.saveRecord(context, updatedRecord).map { Unit }
+                        saveResult
                             .onSuccess {
                                 HealthMemoryStore.loadResult(context)
                                     .onSuccess {
