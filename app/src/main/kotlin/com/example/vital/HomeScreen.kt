@@ -37,8 +37,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
                     Box(Modifier.size(6.dp).clip(CircleShape).background(VitalColors.terracotta))
                     Text("ТВОЁ ЛИЧНОЕ ПРОСТРАНСТВО", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
                 }
-                Text("Здоровье —
-это целая история.", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
+                Text("Здоровье — это целая история.", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
                 Text("Собирай её постепенно. Я помогу увидеть важное.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -67,8 +66,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
                         Text("01 /  AI", color = Color.White.copy(alpha = .52f), fontSize = 10.sp, letterSpacing = 1.sp)
                     }
                     Column(Modifier.fillMaxWidth(.78f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Не просто данные.
-Понимание себя.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp)
+                        Text("Не просто данные. Понимание себя.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp)
                         Text("Задай вопрос о здоровье — VITAL поможет разобраться.", color = Color.White.copy(alpha = .76f), style = MaterialTheme.typography.bodySmall)
                         Row(
                             Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.lime).clickable { onOpenAi() }.padding(horizontal = 15.dp, vertical = 11.dp),
