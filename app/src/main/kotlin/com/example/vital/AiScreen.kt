@@ -44,7 +44,14 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     var lastFailedPrompt by remember { mutableStateOf<String?>(null) }
     var showNewChatConfirm by remember { mutableStateOf(false) }
     val chatListState = rememberLazyListState()
-    var notice by remember { mutableStateOf("") }
+    val pendingLoadResult = remember { AiToolEngine.loadPending(context) }
+    var notice by remember {
+        mutableStateOf(
+            pendingLoadResult.exceptionOrNull()?.let {
+                "Не удалось восстановить черновик сохранения: ${it.message ?: "ошибка хранилища"}"
+            } ?: ""
+        )
+    }
     var configured by remember { mutableStateOf(AiProvider.isConfigured(context)) }
     var cloudConsent by remember { mutableStateOf(AiProvider.hasCloudConsent(context)) }
     var activeProviderId by remember { mutableStateOf(AiProvider.load(context).providerId) }
@@ -81,7 +88,9 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         })
     }
     var showSavedConnections by remember { mutableStateOf(false) }
-    var pendingHealthSave by remember { mutableStateOf(AiToolEngine.loadPending(context).getOrNull() ?: HealthCommandInterpreter.pendingFromHistory(messages.toList())) }
+    var pendingHealthSave by remember {
+        mutableStateOf(pendingLoadResult.getOrNull() ?: if (pendingLoadResult.isSuccess) HealthCommandInterpreter.pendingFromHistory(messages.toList()) else null)
+    }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
