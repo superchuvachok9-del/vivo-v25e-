@@ -1,0 +1,58 @@
+# VITAL AI Core
+
+This document describes the current implementation boundary and the intended evolution.
+The Android application remains Kotlin + Jetpack Compose and stays compatible with the
+existing CodeAssist project layout. Python examples from Awesome LLM Apps are architectural
+references, not runtime dependencies.
+
+## Implemented
+
+- `AiToolEngine` is the local action boundary for personal-record operations.
+- `create_record` drafts are encrypted before confirmation and are written only after an
+  explicit user confirmation.
+- The pending draft survives process/application restarts. A failed restore is surfaced in
+  the chat notice instead of being silently treated as no pending draft.
+- Confirmed writes use the record's stable ID, so retrying the same confirmation replaces
+  the same record rather than creating a duplicate.
+- Local record search is available in chat with commands such as
+  "найди мои записи о сне" or "покажи мои записи".
+- Local record update and delete primitives exist in `AiToolEngine`; they are not yet
+  exposed as autonomous model actions or natural-language chat commands.
+- A pending save is never silently discarded when the user sends an unrelated message.
+- If contextual extraction fails or cloud consent is unavailable, VITAL does not save a raw
+  transcript as if it were a meaningful note. It asks the user to clarify or enable the
+  selected provider's cloud analysis.
+- Health archive reads and writes continue to use the strict encrypted
+  `HealthMemoryStore.loadResult/save/delete` path.
+
+## Safety invariants
+
+1. Chat statements are not automatically written to personal memory.
+2. Cloud consent and consent to save a record are separate decisions.
+3. The model may suggest an action; Kotlin code validates and executes it.
+4. Deletion and edits must be explicit, targeted, and confirmed by the user.
+5. An unreadable archive is an error, never an empty archive.
+6. Unknown dates, units, doses, frequencies, and other values remain unknown; they are not
+   inferred to make a record look complete.
+7. A successful assistant message must follow a successful local storage result.
+
+## Next implementation stages
+
+1. Add provider capability detection and structured-output adapters rather than assuming
+   every OpenAI-compatible endpoint supports identical features.
+2. Add schema-versioned action envelopes with typed arguments, validation errors, and
+   idempotency keys.
+3. Expose search, update, and delete through a controlled action-confirmation UI.
+4. Replace extractive chat summaries with stable message IDs and summary ranges.
+5. Add automated tests for parser intent, malformed model output, confirmation recovery,
+   duplicate confirmation, archive read failures, and explicit deletion.
+6. Migrate the encrypted JSON archive to a transactional local database only after a
+   backward-compatible migration and recovery/export path are designed.
+
+## Not implemented yet
+
+This is not yet a full autonomous function-calling agent. The current model request path
+still uses ordinary chat completions, and contextual extraction still uses a validated JSON
+response. The tool engine is the deterministic local execution boundary; provider-native
+tool calling, autonomous multi-step planning, RAG, and background proactive agents remain
+future work.
