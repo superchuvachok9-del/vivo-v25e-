@@ -592,6 +592,10 @@ object AiProvider {
                         ) && listOf("unsupported", "not support", "unknown parameter", "unrecognized", "invalid").any {
                             detail.contains(it)
                         }
+                        if (pendingAction != null) {
+                            finalReason = "action_followup_error"
+                            break
+                        }
                         if (!toolsRejected) throw failure
                         // Retry exactly once without optional tool fields. This keeps
                         // ordinary chat working on compatible-but-limited endpoints.
@@ -731,6 +735,8 @@ object AiProvider {
                     finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
                 } else if (finalReason == "continuation_error" || finalReason == "continuation_empty") {
                     finalAnswer += "\n\n_Не удалось автоматически получить следующую часть. Предыдущая часть ответа сохранена._"
+                } else if (finalReason == "action_followup_error" && pendingAction != null) {
+                    finalAnswer += "\n\n_Черновик действия сохранён на устройстве. Проверь его и подтверди или отмени; повторный ответ модели не получен._"
                 }
                 recordUsage(
                     context,
