@@ -37,6 +37,7 @@ object AiProvider {
 
     val providers = listOf(
         AiProviderOption("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+        AiProviderOption("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1"),
         AiProviderOption("openai", "OpenAI", "https://api.openai.com/v1"),
         AiProviderOption("deepseek", "DeepSeek", "https://api.deepseek.com"),
         AiProviderOption("groq", "Groq", "https://api.groq.com/openai/v1"),
