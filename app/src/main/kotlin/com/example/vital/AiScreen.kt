@@ -507,7 +507,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Разрешить использовать проверенные записи здоровья", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
-                            Text("Только подтверждённые записи будут отправляться выбранному AI-провайдеру вместе с вопросом. По умолчанию выключено.", color = VitalColors.textMuted, fontSize = 10.sp)
+                            Text("Только записи, отмеченные тобой как проверенные, могут отправляться этому провайдеру. Разрешение хранится отдельно для каждого провайдера и по умолчанию выключено.", color = VitalColors.textMuted, fontSize = 10.sp)
                         }
                     }
                     if (settingsMessage.isNotBlank()) {
@@ -529,7 +529,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         AlertDialog(
             onDismissRequest = { showConsent = false },
             containerColor = VitalColors.surface,
-            title = { Text("Отправить сообщение внешнему AI?", color = VitalColors.textPrimary) },
+            title = { Text("Отправить сообщение в ${AiProvider.providers.firstOrNull { it.id == pendingConsentProviderId }?.name ?: "AI"}?", color = VitalColors.textPrimary) },
             text = {
                 Text(
                     "Текст сообщения и ограниченная часть недавней переписки будут отправлены выбранному AI-провайдеру. Он обрабатывает их по собственной политике конфиденциальности. Медицинские записи не прикрепляются автоматически. Если ты отдельно включил разрешение в настройках AI, выбранному провайдеру также отправятся отмеченные тобой как проверенные записи здоровья. Не отправляй данные, передачу которых не принимаешь. Согласие можно отозвать в любой момент.",
