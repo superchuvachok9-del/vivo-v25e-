@@ -21,49 +21,74 @@ object HealthMemoryStore {
     private const val PREFS = "vital_health_memory"
     private const val RECORDS_KEY = "records_v1"
 
-    fun load(context: Context): List<HealthRecord> {
-        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(RECORDS_KEY, null)
-        val raw = AiProvider.decryptLocal(encrypted)
-        if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { i ->
-                val o = array.optJSONObject(i) ?: return@mapNotNull null
-                val title = o.optString("title")
-                if (title.isBlank()) return@mapNotNull null
-                HealthRecord(
-                    id = o.optString("id"),
-                    category = o.optString("category", "Заметка"),
-                    title = title,
-                    value = o.optString("value"),
-                    unit = o.optString("unit"),
-                    date = o.optString("date"),
-                    notes = o.optString("notes"),
-                    source = o.optString("source", "Введено пользователем"),
-                    verified = o.optBoolean("verified", false)
-                )
-            }.sortedByDescending { it.date }
-        }.getOrDefault(emptyList())
+    /**
+     * Strict read: missing storage is a valid empty archive; unreadable or
+     * malformed storage is an error and must never be treated as empty.
+     */
+    fun loadResult(context: Context): Result<List<HealthRecord>> = runCatching {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(RECORDS_KEY)) return@runCatching emptyList()
+        val encrypted = prefs.getString(RECORDS_KEY, null)
+            ?: throw IllegalStateException("Хранилище записей повреждено: отсутствует зашифрованное содержимое.")
+        val raw = AiProvider.decryptLocalResult(encrypted).getOrElse {
+            throw IllegalStateException("Не удалось расшифровать записи. Данные не изменены. Не удаляй приложение и не очищай его данные.", it)
+        }
+        val array = try {
+            JSONArray(raw)
+        } catch (e: Exception) {
+            throw IllegalStateException("Формат архива записей повреждён. Данные сохранены без изменений.", e)
+        }
+        (0 until array.length()).map { i ->
+            val o = array.optJSONObject(i)
+                ?: throw IllegalStateException("Запись №${i + 1} имеет неверный формат. Архив оставлен без изменений.")
+            val title = o.optString("title")
+            if (title.isBlank()) {
+                throw IllegalStateException("В записи №${i + 1} отсутствует название. Архив оставлен без изменений.")
+            }
+            HealthRecord(
+                id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                category = o.optString("category", "Заметка"),
+                title = title,
+                value = o.optString("value"),
+                unit = o.optString("unit"),
+                date = o.optString("date"),
+                notes = o.optString("notes"),
+                source = o.optString("source", "Введено пользователем"),
+                verified = o.optBoolean("verified", false)
+            )
+        }.sortedByDescending { it.date }
     }
 
-    fun save(context: Context, record: HealthRecord) {
-        val records = load(context).filterNot { it.id == record.id }.toMutableList()
+    // Compatibility accessor for read-only legacy callers. Mutations below
+    // always use loadResult() and refuse to proceed when the archive is unreadable.
+    fun load(context: Context): List<HealthRecord> = loadResult(context).getOrDefault(emptyList())
+
+    fun save(context: Context, record: HealthRecord): Result<Unit> = runCatching {
+        require(record.title.isNotBlank()) { "У записи должно быть название." }
+        val records = loadResult(context).getOrElse {
+            throw IllegalStateException("Не удалось безопасно прочитать архив. Сохранение отменено, существующие данные не изменены.", it)
+        }.filterNot { it.id == record.id }.toMutableList()
         records.add(record)
-        persist(context, records)
+        persist(context, records).getOrThrow()
     }
 
-    fun delete(context: Context, id: String) {
-        persist(context, load(context).filterNot { it.id == id })
+    fun delete(context: Context, id: String): Result<Unit> = runCatching {
+        val records = loadResult(context).getOrElse {
+            throw IllegalStateException("Не удалось безопасно прочитать архив. Удаление отменено, существующие данные не изменены.", it)
+        }
+        persist(context, records.filterNot { it.id == id }).getOrThrow()
     }
 
-    fun clearRecords(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(RECORDS_KEY).apply()
+    /** Explicit destructive action; does not need to decrypt the archive. */
+    fun clearRecords(context: Context): Result<Unit> = runCatching {
+        val ok = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(RECORDS_KEY).commit()
+        check(ok) { "Android не подтвердил удаление архива." }
     }
 
-    fun exportJson(context: Context): String {
+    fun exportJsonResult(context: Context): Result<String> = loadResult(context).mapCatching { loaded ->
         val records = JSONArray()
-        load(context).forEach { record ->
+        loaded.forEach { record ->
             records.put(JSONObject()
                 .put("id", record.id)
                 .put("category", record.category)
@@ -75,14 +100,21 @@ object HealthMemoryStore {
                 .put("source", record.source)
                 .put("verified", record.verified))
         }
-        return JSONObject()
+        JSONObject()
             .put("app", "VITAL")
             .put("exported_at", java.time.Instant.now().toString())
             .put("records", records)
             .toString(2)
     }
+
+    // Legacy export must not silently produce an empty archive on read failure.
+    fun exportJson(context: Context): String = exportJsonResult(context).getOrElse {
+        throw IllegalStateException("Экспорт отменён: не удалось безопасно прочитать записи.", it)
+    }
+
     fun allowAiContext(context: Context, providerId: String = AiProvider.load(context).providerId): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("allow_ai_context_v2_$providerId", false)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("allow_ai_context_v2_$providerId", false)
 
     fun setAllowAiContext(context: Context, allowed: Boolean, providerId: String = AiProvider.load(context).providerId) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -91,7 +123,7 @@ object HealthMemoryStore {
 
     fun aiContext(context: Context, maxChars: Int = 3500, providerId: String = AiProvider.load(context).providerId): String {
         if (!allowAiContext(context, providerId)) return ""
-        val verified = load(context).filter { it.verified }
+        val verified = loadResult(context).getOrElse { return "" }.filter { it.verified }
         if (verified.isEmpty()) return ""
         val out = StringBuilder("ПОДТВЕРЖДЁННЫЕ ПОЛЬЗОВАТЕЛЕМ ЗАПИСИ ИЗ ЛОКАЛЬНОЙ HEALTH MEMORY. Это введённые пользователем сведения, не независимая медицинская проверка. Учитывай дату, единицы и источник; не делай выводов о причинности:")
         verified.forEach { r ->
@@ -102,9 +134,9 @@ object HealthMemoryStore {
         return out.toString()
     }
 
-    private fun persist(context: Context, records: List<HealthRecord>) {
+    private fun persist(context: Context, records: List<HealthRecord>): Result<Unit> = runCatching {
         val array = JSONArray()
-        records.sortedByDescending { it.date }.take(300).forEach { r ->
+        records.sortedByDescending { it.date }.forEach { r ->
             array.put(JSONObject()
                 .put("id", r.id)
                 .put("category", r.category)
@@ -116,7 +148,11 @@ object HealthMemoryStore {
                 .put("source", r.source)
                 .put("verified", r.verified))
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(RECORDS_KEY, AiProvider.encryptLocal(array.toString())).apply()
+        val encrypted = AiProvider.encryptLocalResult(array.toString()).getOrElse {
+            throw IllegalStateException("Не удалось зашифровать архив. Старые данные не изменены.", it)
+        }
+        val ok = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(RECORDS_KEY, encrypted).commit()
+        check(ok) { "Android не подтвердил запись архива. Проверь свободное место и повтори попытку." }
     }
 }
