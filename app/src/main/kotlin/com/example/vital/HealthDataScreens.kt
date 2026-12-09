@@ -563,7 +563,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             text = { Text("Запись «${record.title}» будет удалена из локальной библиотеки.", color = VitalColors.textSecondary) },
             confirmButton = {
                 TextButton(onClick = {
-                    HealthMemoryStore.delete(context, record.id)
+                    AiToolEngine.deleteRecord(context, record.id)
                         .onSuccess {
                             HealthMemoryStore.loadResult(context)
                                 .onSuccess { records = it; storageError = ""; recordPendingDelete = null }
