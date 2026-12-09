@@ -147,39 +147,51 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         if (pending != null) pendingHealthSave = null
 
         val detected = HealthCommandInterpreter.detect(text, messages.toList())
-        if (detected?.requiresAiExtraction == true && cloudConsent) {
+        if (detected?.requiresAiExtraction == true) {
+            messages.add(AiChatMessage("user", text))
+            onQuestionChange("")
+            error = ""
             val settings = AiProvider.load(context)
-            if (settings.apiKey.isNotBlank() && settings.model.isNotBlank()) {
-                messages.add(AiChatMessage("user", text))
-                onQuestionChange("")
-                error = ""
-                notice = "VITAL анализирует контекст и готовит черновик записи…"
+            val canUseCloudAi = cloudConsent && settings.apiKey.isNotBlank() && settings.model.isNotBlank()
+
+            fun showDraft(record: HealthRecord, sourceLabel: String) {
+                pendingHealthSave = record
+                val draft = buildString {
+                    append("Подготовил черновик заметки").append(sourceLabel).append(". Проверь его перед сохранением.\n\n")
+                    append("**").append(record.title).append("**\n")
+                    append("Категория: ").append(record.category).append("\n")
+                    if (record.value.isNotBlank()) append("Значение: ").append(record.value).append(" ").append(record.unit).append("\n")
+                    if (record.date.isNotBlank()) append("Дата: ").append(record.date).append("\n")
+                    append("\n").append(record.notes)
+                    append("\n\nСохранить в разделе «Данные»? Ответь «да» или «нет».")
+                }
+                messages.add(AiChatMessage("assistant", draft))
+                notice = "Черновик готов. Данные ещё не сохранены."
+                AiProvider.saveConversation(context, messages)
+            }
+
+            if (canUseCloudAi) {
                 busy = true
+                notice = "VITAL анализирует контекст и готовит черновик записи…"
                 val extractionHistory = messages.toList().dropLast(1)
                 AiProvider.extractStructuredRecordDraft(settings, extractionHistory, text) { result ->
                     busy = false
                     result.onSuccess { record ->
-                        pendingHealthSave = record
-                        val draft = buildString {
-                            append("Подготовил структурированную запись по нашей переписке. Проверь, всё ли верно.\n\n")
-                            append("**").append(record.title).append("**\n")
-                            append("Категория: ").append(record.category).append("\n")
-                            if (record.value.isNotBlank()) append("Значение: ").append(record.value).append(" ").append(record.unit).append("\n")
-                            if (record.date.isNotBlank()) append("Дата: ").append(record.date).append("\n")
-                            append("\n").append(record.notes)
-                            append("\n\nСохранить в разделе «Данные»? Ответь «да» или «нет».")
-                        }
-                        messages.add(AiChatMessage("assistant", draft))
-                        notice = "Черновик готов. Данные ещё не сохранены."
+                        showDraft(record, " по анализу переписки")
                     }.onFailure { failure ->
+                        // Never block a user-requested note solely because a provider
+                        // cannot return the requested JSON. Keep a local reviewable draft.
+                        showDraft(detected.record, " локально: AI-разбор не удался")
                         messages.add(AiChatMessage("assistant",
-                            "Не смог уверенно составить запись по контексту: ${failure.message ?: "недостаточно информации"}. Уточни, что именно нужно сохранить, и я попробую снова. Ничего не сохранено."))
-                        notice = "Запись не создана — требуется уточнение."
+                            "Не удалось получить структурированный разбор от модели: ${failure.message ?: "ошибка формата ответа"}. Я подготовил локальный черновик из доступной переписки. Проверь его и при необходимости исправь перед сохранением."))
+                        AiProvider.saveConversation(context, messages)
                     }
-                    AiProvider.saveConversation(context, messages)
                 }
-                return
+            } else {
+                // Local fallback does not transmit chat data to a provider.
+                showDraft(detected.record, " локально")
             }
+            return
         }
         if (detected != null && !detected.requiresAiExtraction) {
             messages.add(AiChatMessage("user", text))
