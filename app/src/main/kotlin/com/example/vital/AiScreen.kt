@@ -453,7 +453,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         if (messages.none { it.role == "assistant" && it.content.contains(restored.summary) }) {
             messages.add(AiChatMessage(
                 "assistant",
-                "Восстановил ожидающее действие после перезапуска. Архив ещё не изменён.\\n\\n" +
+                "Восстановил ожидающее действие после перезапуска. Архив ещё не изменён.\n\n" +
                     actionPreview(restored)
             ))
             AiProvider.saveConversation(context, messages)
