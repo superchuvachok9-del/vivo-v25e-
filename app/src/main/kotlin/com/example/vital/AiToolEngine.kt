@@ -321,7 +321,7 @@ object AiToolEngine {
         val q = text.trim().lowercase()
         if (q.isBlank()) return emptySet()
         val actions = linkedSetOf<String>()
-        val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:ищ\\p{L}*|смотр\\p{L}*|чита\\p{L}*|использ\\p{L}*|обраща\\p{L}*|search|read|use)\\b").containsMatchIn(q)
+        val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:ищ\\p{L}*|иск\\p{L}*|смотр\\p{L}*|чита\\p{L}*|использ\\p{L}*|обраща\\p{L}*|\\blook\\b|search|read|use)\\b").containsMatchIn(q)
         if (!deniesSearch && (allowsModelRecordSearch(text) ||
             Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q))) {
             actions.add("search_records")
