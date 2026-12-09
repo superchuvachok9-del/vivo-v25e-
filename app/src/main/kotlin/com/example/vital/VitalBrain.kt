@@ -1,0 +1,45 @@
+package com.example.vital
+
+import android.content.Context
+
+/**
+ * VITAL Brain is the orchestration boundary between the chat, local memory,
+ * optional health context and explicit cloud-consent policy.
+ *
+ * It does not diagnose or silently write medical facts. User-approved saves
+ * are stored as unverified notes until the user reviews them.
+ */
+data class VitalBrainRequestContext(
+    val conversation: AiContextPack,
+    val healthRecordsAvailable: Int,
+    val healthContextIncluded: Boolean
+)
+
+object VitalBrain {
+    fun prepare(context: Context, history: List<AiChatMessage>): Result<VitalBrainRequestContext> {
+        if (!AiProvider.hasCloudConsent(context)) {
+            return Result.failure(IllegalStateException("Сначала нужно разрешить отправку сообщения выбранному AI-провайдеру."))
+        }
+        return runCatching {
+            val pack = AiMemory.prepare(context, history)
+            VitalBrainRequestContext(
+                conversation = pack,
+                healthRecordsAvailable = HealthMemoryStore.load(context).size,
+                healthContextIncluded = pack.healthContext.isNotBlank()
+            )
+        }
+    }
+
+    fun saveAssistantNote(context: Context, answer: String): HealthRecord {
+        val record = HealthRecord(
+            category = "Другое",
+            title = "Заметка из диалога с VITAL",
+            date = java.time.LocalDate.now().toString(),
+            notes = answer.trim(),
+            source = "Сохранено пользователем из ответа VITAL",
+            verified = false
+        )
+        HealthMemoryStore.save(context, record)
+        return record
+    }
+}
