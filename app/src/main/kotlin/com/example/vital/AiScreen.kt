@@ -88,6 +88,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             return
         }
         messages.add(AiChatMessage("user", text))
+        AiProvider.saveConversation(context, messages)
         onQuestionChange("")
         error = ""
         busy = true
