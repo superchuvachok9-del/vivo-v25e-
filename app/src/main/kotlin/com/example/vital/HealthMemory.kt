@@ -58,6 +58,30 @@ object HealthMemoryStore {
         persist(context, load(context).filterNot { it.id == id })
     }
 
+    fun clearRecords(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(RECORDS_KEY).apply()
+    }
+
+    fun exportJson(context: Context): String {
+        val records = JSONArray()
+        load(context).forEach { record ->
+            records.put(JSONObject()
+                .put("id", record.id)
+                .put("category", record.category)
+                .put("title", record.title)
+                .put("value", record.value)
+                .put("unit", record.unit)
+                .put("date", record.date)
+                .put("notes", record.notes)
+                .put("source", record.source)
+                .put("verified", record.verified))
+        }
+        return JSONObject()
+            .put("app", "VITAL")
+            .put("exported_at", java.time.Instant.now().toString())
+            .put("records", records)
+            .toString(2)
+    }
     fun allowAiContext(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(AI_CONTEXT_KEY, false)
 
