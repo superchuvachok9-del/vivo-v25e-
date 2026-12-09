@@ -72,6 +72,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         })
     }
     var showSavedConnections by remember { mutableStateOf(false) }
+    var pendingHealthSave by remember { mutableStateOf<HealthRecord?>(null) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
@@ -108,6 +109,45 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     fun sendMessage(raw: String) {
         val text = raw.trim()
         if (text.isEmpty() || busy) return
+
+        // Pending confirmation is handled locally; no cloud request is needed.
+        val pending = pendingHealthSave
+        if (pending != null && HealthCommandInterpreter.isYes(text)) {
+            messages.add(AiChatMessage("user", text))
+            HealthMemoryStore.save(context, pending)
+            messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${pending.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
+            pendingHealthSave = null
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            notice = "Запись добавлена в твою локальную Health Memory."
+            return
+        }
+        if (pending != null && HealthCommandInterpreter.isNo(text)) {
+            messages.add(AiChatMessage("user", text))
+            messages.add(AiChatMessage("assistant", "Хорошо, не сохраняю. Продолжим просто обсуждать это в чате."))
+            pendingHealthSave = null
+            AiProvider.saveConversation(context, messages)
+            onQuestionChange("")
+            return
+        }
+        if (pending != null) pendingHealthSave = null
+
+        val detected = HealthCommandInterpreter.detect(text)
+        if (detected != null) {
+            messages.add(AiChatMessage("user", text))
+            onQuestionChange("")
+            if (detected.explicitSave) {
+                HealthMemoryStore.save(context, detected.record)
+                messages.add(AiChatMessage("assistant", "Записал в раздел «Данные»: ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Запись сохранена как непроверенная; её можно открыть, исправить или удалить."))
+                notice = "Информация сохранена локально по твоей команде."
+            } else {
+                pendingHealthSave = detected.record
+                messages.add(AiChatMessage("assistant", "Ты сообщил(а): ${detected.record.title}${if (detected.record.value.isNotBlank()) " — ${detected.record.value} ${detected.record.unit}" else ""}. Хочешь, чтобы я сохранил эту информацию в твоих записях здоровья? Ответь «да» или «нет»."))
+            }
+            AiProvider.saveConversation(context, messages)
+            return
+        }
+
         if (!cloudConsent) {
             pendingConsentText = text
             showConsent = true
