@@ -324,7 +324,8 @@ object AiProvider {
                     if (it.role == "user" || it.role == "assistant") messages.put(JSONObject().put("role", it.role).put("content", it.content))
                 }
                 val latestQuestion = history.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val maxTokens = if (needsCarefulAnswer(latestQuestion)) 1400 else 850
+                // Allow complete explanations; providers may still enforce a lower model-specific output cap.
+                val maxTokens = if (needsCarefulAnswer(latestQuestion)) 4000 else 3000
                 val payload = JSONObject().put("model", settings.model).put("messages", messages)
                     .put("max_tokens", maxTokens).put("temperature", 0.35).put("stream", false)
                 val conn = open(settings.endpoint.trimEnd('/') + "/chat/completions", settings.apiKey)
@@ -339,17 +340,43 @@ object AiProvider {
                     val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
                     val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
                     val choices = root.optJSONArray("choices")
-                    val message = choices?.optJSONObject(0)?.optJSONObject("message")
-                    val answer = message?.optString("content").orEmpty()
-                    require(answer.isNotBlank()) { "Провайдер вернул пустой ответ." }
+                    val choice = choices?.optJSONObject(0)
+                        ?: throw IllegalStateException(
+                            root.optJSONObject("error")?.optString("message")
+                                ?.takeIf { !it.isNullOrBlank() }
+                                ?: "Провайдер не вернул вариант ответа. Проверь модель и её API-совместимость."
+                        )
+                    val message = choice.optJSONObject("message")
+                        ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
+                    val rawContent = message.opt("content")
+                    val answer = when (rawContent) {
+                        is String -> rawContent
+                        is JSONArray -> buildString {
+                            for (index in 0 until rawContent.length()) {
+                                val part = rawContent.optJSONObject(index) ?: continue
+                                val type = part.optString("type")
+                                if (type == "text" || type == "output_text") {
+                                    append(part.optString("text").takeIf { it != "null" }.orEmpty())
+                                }
+                            }
+                        }
+                        else -> ""
+                    }.trim()
+                    require(answer.isNotBlank() && answer != "null") {
+                        "Модель вернула пустой текст вместо ответа. Попробуй другую модель или проверь совместимость провайдера."
+                    }
+                    val finishReason = choice.optString("finish_reason")
+                    val finalAnswer = if (finishReason == "length") {
+                        answer + "\n\n_Ответ мог быть обрезан ограничением длины модели. Напиши «Продолжи», чтобы получить продолжение._"
+                    } else answer
                     val estimated = promptTokens < 0 || completionTokens < 0
                     recordUsage(
                         context,
                         if (promptTokens >= 0) promptTokens else (messages.toString().length / 4).toLong(),
-                        if (completionTokens >= 0) completionTokens else (answer.length / 4).toLong(),
+                        if (completionTokens >= 0) completionTokens else (finalAnswer.length / 4).toLong(),
                         estimated
                     )
-                    answer
+                    finalAnswer
                 } finally { conn.disconnect() }
             }
             main.post { callback(result) }
