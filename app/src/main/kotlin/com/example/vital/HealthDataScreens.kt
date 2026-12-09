@@ -37,7 +37,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
     val context = LocalContext.current
-    val records = remember { HealthMemoryStore.load(context) }
+    val archiveRead = remember { HealthMemoryStore.loadResult(context) }
+    val records = archiveRead.getOrDefault(emptyList())
     val measurements = records.filter { it.category.contains("Измерение", ignoreCase = true) }
     val numericGroups = measurements.mapNotNull { record ->
         val number = record.value.trim().replace(',', '.').toFloatOrNull()
@@ -51,6 +52,9 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(21.dp),
         contentPadding = PaddingValues(top = 23.dp, bottom = 38.dp)
     ) {
+        if (archiveRead.isFailure) item {
+            Text("Не удалось прочитать архив. Данные не удалены и не считаются пустыми. Не очищай данные приложения; причина: ${archiveRead.exceptionOrNull()?.message ?: "ошибка чтения"}", Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .35f), RoundedCornerShape(14.dp)).padding(13.dp), color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+        }
         item {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -146,7 +150,9 @@ private fun HealthStat(modifier: Modifier, title: String, value: String, detail:
 @Composable
 fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCategoryConsumed: () -> Unit = {}) {
     val context = LocalContext.current
-    var records by remember { mutableStateOf(HealthMemoryStore.load(context)) }
+    val initialArchiveRead = remember { HealthMemoryStore.loadResult(context) }
+    var records by remember { mutableStateOf(initialArchiveRead.getOrDefault(emptyList())) }
+    var storageError by remember { mutableStateOf(initialArchiveRead.exceptionOrNull()?.message.orEmpty()) }
     var showAdd by remember { mutableStateOf(initialCategory != null) }
     var chosen by remember { mutableStateOf(initialCategory ?: "") }
 
@@ -172,6 +178,9 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         verticalArrangement = Arrangement.spacedBy(18.dp),
         contentPadding = PaddingValues(top = 22.dp, bottom = 34.dp)
     ) {
+        if (storageError.isNotBlank()) item {
+            Text("Архив недоступен. Существующие данные не изменены. Сохранение и удаление заблокированы до устранения ошибки. ${storageError}", Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .35f), RoundedCornerShape(14.dp)).padding(13.dp), color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("VITAL / YOUR LIBRARY", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
@@ -339,13 +348,21 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                             verified = recordVerified
                         )
                         HealthMemoryStore.save(context, updatedRecord)
-                        records = HealthMemoryStore.load(context)
-                        editingRecord = null
-                        chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
-                        recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
-                        showAdd = false
+                            .onSuccess {
+                                HealthMemoryStore.loadResult(context)
+                                    .onSuccess {
+                                        records = it
+                                        storageError = ""
+                                        editingRecord = null
+                                        chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
+                                        recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
+                                        showAdd = false
+                                    }
+                                    .onFailure { storageError = it.message ?: "Не удалось проверить сохранённый архив." }
+                            }
+                            .onFailure { storageError = it.message ?: "Не удалось сохранить запись." }
                     }
-                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank()) { Text("Сохранить", color = VitalColors.mint) }
+                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank() && storageError.isBlank()) { Text("Сохранить", color = VitalColors.mint) }
             },
             dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
@@ -360,9 +377,13 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             confirmButton = {
                 TextButton(onClick = {
                     HealthMemoryStore.delete(context, record.id)
-                    records = HealthMemoryStore.load(context)
-                    recordPendingDelete = null
-                }) { Text("Удалить", color = VitalColors.critical) }
+                        .onSuccess {
+                            HealthMemoryStore.loadResult(context)
+                                .onSuccess { records = it; storageError = ""; recordPendingDelete = null }
+                                .onFailure { storageError = it.message ?: "Не удалось проверить архив после удаления." }
+                        }
+                        .onFailure { storageError = it.message ?: "Удаление отменено." }
+                }, enabled = storageError.isBlank()) { Text("Удалить", color = VitalColors.critical) }
             },
             dismissButton = { TextButton(onClick = { recordPendingDelete = null }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
@@ -454,14 +475,18 @@ fun ProfileScreen(modifier: Modifier) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(horizontal = 15.dp, vertical = 5.dp)) {
                 Text("ДАННЫЕ И ПРИВАТНОСТЬ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 ProfileActionRow("Экспортировать записи", "Поделиться копией личной библиотеки в JSON") {
-                    runCatching {
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_SUBJECT, "Экспорт данных VITAL")
-                            putExtra(Intent.EXTRA_TEXT, HealthMemoryStore.exportJson(context))
+                    HealthMemoryStore.exportJsonResult(context)
+                        .onSuccess { json ->
+                            runCatching {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/json"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Экспорт данных VITAL")
+                                    putExtra(Intent.EXTRA_TEXT, json)
+                                }
+                                context.startActivity(Intent.createChooser(share, "Экспорт данных VITAL"))
+                            }.onFailure { profileNotice = "Не удалось открыть меню экспорта: ${it.message ?: "ошибка"}" }
                         }
-                        context.startActivity(Intent.createChooser(share, "Экспорт данных VITAL"))
-                    }.onFailure { profileNotice = "Не удалось открыть меню экспорта: ${it.message ?: "ошибка"}" }
+                        .onFailure { profileNotice = "Экспорт отменён: ${it.message ?: "не удалось прочитать архив"}" }
                 }
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
@@ -586,8 +611,11 @@ fun ProfileScreen(modifier: Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     HealthMemoryStore.clearRecords(context)
-                    showDeleteRecords = false
-                    profileNotice = "Локальные записи здоровья удалены."
+                        .onSuccess {
+                            showDeleteRecords = false
+                            profileNotice = "Локальные записи здоровья удалены."
+                        }
+                        .onFailure { profileNotice = "Не удалось удалить архив: ${it.message ?: "ошибка"}" }
                 }) { Text("Удалить записи", color = VitalColors.critical) }
             },
             dismissButton = { TextButton(onClick = { showDeleteRecords = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
