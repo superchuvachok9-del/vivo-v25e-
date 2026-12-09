@@ -125,8 +125,10 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         val pending = pendingHealthSave
         if (pending != null && HealthCommandInterpreter.isYes(text)) {
             messages.add(AiChatMessage("user", text))
-            AiToolEngine.confirmPending(context)
-                .onSuccess { saved ->
+            AiToolEngine.stageRecord(context, pending).fold(
+                onSuccess = { AiToolEngine.confirmPending(context) },
+                onFailure = { Result.failure(it) }
+            ).onSuccess { saved ->
                     messages.add(AiChatMessage("assistant", "Готово. Добавил запись «${saved.title}» в раздел «Данные» как непроверенную запись. Ты можешь открыть её, проверить и при необходимости изменить или удалить."))
                     pendingHealthSave = null
                     notice = "Запись добавлена в твою локальную библиотеку."
