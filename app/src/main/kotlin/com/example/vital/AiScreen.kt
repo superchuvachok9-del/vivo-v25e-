@@ -290,7 +290,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     }
                 }
                 item {
-                    Text("Личные медицинские записи не прикрепляются к запросам автоматически. Проверяй медицинские решения со специалистом.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Личные записи не прикрепляются к запросам автоматически. Проверяй медицинские решения со специалистом.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
                 items(messages) { message ->
