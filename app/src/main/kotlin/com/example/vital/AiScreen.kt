@@ -448,6 +448,18 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         }
     }
 
+    LaunchedEffect(pendingAction?.id, messages.size) {
+        val restored = pendingAction ?: return@LaunchedEffect
+        if (messages.none { it.role == "assistant" && it.content.contains(restored.summary) }) {
+            messages.add(AiChatMessage(
+                "assistant",
+                "Восстановил ожидающее действие после перезапуска. Архив ещё не изменён.\\n\\n" +
+                    actionPreview(restored)
+            ))
+            AiProvider.saveConversation(context, messages)
+        }
+    }
+
     Column(modifier.fillMaxSize().background(VitalColors.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
