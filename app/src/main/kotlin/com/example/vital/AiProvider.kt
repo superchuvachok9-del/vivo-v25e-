@@ -171,8 +171,12 @@ object AiProvider {
             for (key in fields) {
                 if (!json.has(key) || json.isNull(key)) continue
                 val value = json.get(key)
-                require(value is String || (key == "limit" && value is Number)) {
-                    "Аргумент '$key' имеет неверный тип."
+                if (key == "limit") {
+                    require(value is Number && value.toDouble() % 1.0 == 0.0) {
+                        "Аргумент 'limit' должен быть целым числом."
+                    }
+                } else {
+                    require(value is String) { "Аргумент '$key' должен быть строкой." }
                 }
                 args[key] = value.toString()
             }
