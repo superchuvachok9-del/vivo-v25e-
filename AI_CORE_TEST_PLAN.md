@@ -29,6 +29,18 @@ and installing a debug build.
       Expected: rejected; no record is created, changed, or deleted.
 - [ ] Verify ordinary chat phrases such as "покажи мне пример" do not trigger record search.
 
+## Provider-native tool-call parsing
+
+- [ ] Parse a valid search_records tool call with query and optional limit.
+      Expected: typed call with preserved provider call ID.
+- [ ] Parse a valid create_record tool call with title, category, and notes.
+      Expected: typed proposal only; no storage write.
+- [ ] Reject unknown function names, missing call IDs, malformed JSON, unknown
+      arguments, wrong argument types, empty required fields, and more than four calls.
+- [ ] Reject search limits outside 1..100.
+- [ ] Confirm ordinary chat requests continue to work when a provider/model does not
+      support the optional tools parameter. (Integration pending; do not mark passed yet.)
+
 ## Confirmation recovery and idempotency
 
 - [ ] Create a contextual draft, close/reopen the app, and verify that the draft is restored.
