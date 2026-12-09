@@ -61,14 +61,7 @@ object AiMemory {
 
     private fun buildSummary(previous: String, messages: List<AiChatMessage>): String {
         val facts = LinkedHashSet<String>()
-        if (previous.isNotBlank()) {
-            previous.split("\\n")
-                .map { it.trim() }
-                .filter { it.startsWith("• ") }
-                .forEach { facts.add(it) }
-        }
-
-        messages.forEach { message ->
+        messages.asReversed().forEach { message ->
             val clean = message.content.replace(Regex("\\s+"), " ").trim()
             if (clean.isBlank()) return@forEach
             val sentences = clean.split(Regex("(?<=[.!?])\\s+"))
@@ -81,6 +74,13 @@ object AiMemory {
                 val label = if (message.role == "user") "Пользователь" else "VITAL"
                 facts.add("• $label: ${sentence.take(450)}")
             }
+        }
+
+        if (previous.isNotBlank()) {
+            previous.split("\\n")
+                .map { it.trim() }
+                .filter { it.startsWith("• ") }
+                .forEach { facts.add(it) }
         }
 
         val header = "Краткая память предыдущей переписки. Это выдержки из диалога, а не проверенные медицинские факты:"
