@@ -11,13 +11,15 @@ object HealthCommandInterpreter {
     data class Detection(val record: HealthRecord, val explicitSave: Boolean)
 
     private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести)\\b")
-    private val yes = Regex("^(да|давай|сохрани|запиши|подтверждаю|ага|конечно)([ ,.!?].*)?$")
-    private val no = Regex("^(нет|не надо|не сохраняй|не записывай|просто обсудим|не нужно)([ ,.!?].*)?$")
+    private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да сохрани", "да запиши")
+    private val no = setOf("нет", "не надо", "не сохраняй", "не записывай", "просто обсудим", "не нужно")
+    private val negativeSaveIntent = Regex("(?iu)\\b(не\\s+(сохраняй|сохрани|записывай|запиши|записывать|сохранять)|не надо\\s+(сохранять|записывать))\\b")
 
-    fun isYes(text: String): Boolean = yes.matches(normalize(text))
-    fun isNo(text: String): Boolean = no.matches(normalize(text))
+    fun isYes(text: String): Boolean = normalize(text) in yes
+    fun isNo(text: String): Boolean = normalize(text) in no
 
     fun detect(text: String): Detection? {
+        if (negativeSaveIntent.containsMatchIn(text)) return null
         val explicit = saveVerb.containsMatchIn(text)
         val record = parseKnownMetric(text) ?: if (explicit) noteRecord(text) else null
         return record?.let { Detection(it, explicit) }
