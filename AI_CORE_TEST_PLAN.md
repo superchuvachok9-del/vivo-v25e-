@@ -38,8 +38,18 @@ and installing a debug build.
 - [ ] Reject unknown function names, missing call IDs, malformed JSON, unknown
       arguments, wrong argument types, empty required fields, and more than four calls.
 - [ ] Reject search limits outside 1..100.
-- [ ] Confirm ordinary chat requests continue to work when a provider/model does not
-      support the optional tools parameter. (Integration pending; do not mark passed yet.)
+- [ ] With a supported provider/model, ask a question requiring personal records.
+      Expected: search_records runs locally and the model answers using returned records.
+- [ ] Return a tool_calls-only assistant message with null content. Expected: tool cycle
+      proceeds without treating it as an empty assistant response.
+- [ ] Return multiple search calls. Expected: each result uses its matching tool_call_id.
+- [ ] Return malformed or unknown tool calls. Expected: fail closed; no local mutation.
+- [ ] Ask the model to create, update, or delete a record. Expected: write tools are not
+      present in the live request schema and no write occurs.
+- [ ] Attempt more than two tool rounds. Expected: bounded rejection.
+- [ ] Configure a provider/model that rejects tools parameters. Expected: one retry without
+      tools, then ordinary chat completion.
+- [ ] Verify ordinary chat works when tools are disabled for the provider.
 
 ## Confirmation recovery and idempotency
 
