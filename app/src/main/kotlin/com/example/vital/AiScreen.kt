@@ -139,12 +139,23 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         if (action.name == "delete_record") {
             append("Будет удалена запись:\n")
             append(record.title).append(" · ").append(record.category)
+            if (record.value.isNotBlank()) append("\nЗначение: ").append(record.value).append(" ").append(record.unit)
+            if (record.date.isNotBlank()) append("\nДата: ").append(record.date)
+            if (record.notes.isNotBlank()) append("\nЗаметка: ").append(record.notes.take(500))
         } else {
-            append(if (action.name == "create_record") "Новая запись:\n" else "Предлагаемое содержимое записи:\n")
+            if (action.name == "update_record" && action.originalRecord != null) {
+                val before = action.originalRecord
+                append("Сейчас:\n").append(before.title).append(" · ").append(before.category)
+                if (before.value.isNotBlank()) append(" · ").append(before.value).append(" ").append(before.unit)
+                if (before.date.isNotBlank()) append(" · ").append(before.date)
+                append("\n\nСтанет:\n")
+            } else {
+                append("Новая запись:\n")
+            }
             append(record.title).append("\nКатегория: ").append(record.category)
             if (record.value.isNotBlank()) append("\nЗначение: ").append(record.value).append(" ").append(record.unit)
             if (record.date.isNotBlank()) append("\nДата: ").append(record.date)
-            if (record.notes.isNotBlank()) append("\n\n").append(record.notes)
+            if (record.notes.isNotBlank()) append("\n\n").append(record.notes.take(1000))
         }
         append("\n\nАрхив пока не изменён. Подтвердить действие? Ответь «да» или «нет».")
     }
