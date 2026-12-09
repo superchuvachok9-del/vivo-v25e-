@@ -29,9 +29,19 @@ references, not runtime dependencies.
   queries are rejected. The loop is capped
   at two tool rounds and four calls per response. Providers that explicitly reject tool
   parameters are retried once without tools.
-- Provider-native tool calling currently has read-only access only. The schema builder can
-  describe a create proposal for future UI integration, but the live request deliberately
-  omits it; model output cannot create, update, or delete records.
+- Provider-native tool calling exposes only the action types explicitly requested in
+  the user's latest message. `search_records` is read-only. `create_record`, `update_record`,
+  and `delete_record` are validated and staged as encrypted pending actions; none of them
+  mutates the archive during model execution.
+- Update/delete require a preceding local search and an exact existing record ID. The pending
+  action stores a snapshot and stable record identity. The chat previews the proposed change
+  or deletion and requires an explicit yes/no response. Confirmation applies the action locally;
+  cancellation removes only the pending proposal.
+- Pending actions survive process restarts. Create/update are idempotent by stable record ID;
+  a retry of an already-completed delete is treated as success when the target is absent.
+- The model response type can return both final text and the pending action so the UI can
+  display the exact local confirmation preview. If the model fails to produce final prose after
+  staging, VITAL still returns the staged action for confirmation.
 - Local record search accepts explicit requests such as "найди мои записи о сне",
   "покажи записи про сон" or "отыщи мои данные".
 - Local record create, update, and delete operations are routed through `AiToolEngine`.
@@ -62,19 +72,16 @@ references, not runtime dependencies.
 
 1. Add provider/model capability controls and more precise detection of unsupported tool
    parameters; verify the request loop against real supported and unsupported models.
-2. Add schema-versioned action envelopes with typed arguments, validation errors, and
-   idempotency keys.
-3. Expose create, update, and delete as controlled chat actions with preview and confirmation.
-4. Replace extractive chat summaries with stable message IDs and summary ranges.
-5. Add automated tests for parser intent, malformed model output, confirmation recovery,
-   duplicate confirmation, archive read failures, and explicit deletion.
-6. Migrate the encrypted JSON archive to a transactional local database only after a
+2. Add automated tests for intent negation, malformed model output, action staging, confirmation
+   recovery, duplicate confirmation, archive read failures, and explicit deletion.
+3. Replace extractive chat summaries with stable message IDs and summary ranges.
+4. Migrate the encrypted JSON archive to a transactional local database only after a
    backward-compatible migration and recovery/export path are designed.
 
 ## Not implemented yet
 
-This is not yet a full autonomous agent. Provider-native function calling is now connected
-for bounded, read-only local search, but write tools are intentionally not exposed to the
-live model request. Contextual save extraction still uses a validated JSON response followed
-by a user-review draft. Autonomous multi-step planning, RAG, and background proactive agents
-remain future work.
+This is not yet a fully autonomous agent. Provider-native function calling now supports
+bounded local search and confirmation-gated create/update/delete proposals. The model cannot
+commit those write actions. Contextual save extraction still uses a validated JSON response
+followed by a user-review draft. Autonomous multi-step planning beyond the bounded tool loop,
+RAG, and background proactive agents remain future work.
