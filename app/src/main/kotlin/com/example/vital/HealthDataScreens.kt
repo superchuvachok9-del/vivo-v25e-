@@ -38,7 +38,7 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
     val records = remember { HealthMemoryStore.load(context) }
     val measurements = records.filter { it.category.contains("Измерение", ignoreCase = true) }
     val numericGroups = measurements.mapNotNull { record ->
-        val number = Regex("-?\\d+(?:[.,]\\d+)?").find(record.value)?.value?.replace(',', '.')?.toFloatOrNull()
+        val number = record.value.trim().replace(',', '.').toFloatOrNull()
         if (number == null) null else (record.title.trim() + " · " + record.unit.trim()) to (record to number)
     }.groupBy({ it.first }, { it.second })
     val trend = numericGroups.entries.firstOrNull { it.value.size >= 2 }
