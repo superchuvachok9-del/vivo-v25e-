@@ -72,7 +72,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
         })
     }
     var showSavedConnections by remember { mutableStateOf(false) }
-    var pendingHealthSave by remember { mutableStateOf<HealthRecord?>(null) }
+    var pendingHealthSave by remember { mutableStateOf(HealthCommandInterpreter.pendingFromHistory(messages.toList())) }
 
     val provider = AiProvider.providers.firstOrNull { it.id == selectedProviderId } ?: AiProvider.providers.first()
     val suggestions = listOf(
