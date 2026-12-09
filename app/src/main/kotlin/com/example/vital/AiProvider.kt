@@ -227,17 +227,17 @@ object AiProvider {
                     val usage = root.optJSONObject("usage")
                     val promptTokens = usage?.optLong("prompt_tokens", -1L) ?: -1L
                     val completionTokens = usage?.optLong("completion_tokens", -1L) ?: -1L
-                    val estimated = promptTokens < 0 || completionTokens < 0
-                    recordUsage(
-                        context,
-                        if (promptTokens >= 0) promptTokens else (messages.toString().length / 4).toLong(),
-                        if (completionTokens >= 0) completionTokens else 0L,
-                        estimated
-                    )
                     val choices = root.optJSONArray("choices")
                     val message = choices?.optJSONObject(0)?.optJSONObject("message")
                     val answer = message?.optString("content").orEmpty()
                     require(answer.isNotBlank()) { "Провайдер вернул пустой ответ." }
+                    val estimated = promptTokens < 0 || completionTokens < 0
+                    recordUsage(
+                        context,
+                        if (promptTokens >= 0) promptTokens else (messages.toString().length / 4).toLong(),
+                        if (completionTokens >= 0) completionTokens else (answer.length / 4).toLong(),
+                        estimated
+                    )
                     answer
                 } finally { conn.disconnect() }
             }
