@@ -47,6 +47,8 @@ object AiToolEngine {
     )
 
     fun stageRecord(context: Context, record: HealthRecord): Result<Unit> = runCatching {
+        val existingAction = loadPendingAction(context).getOrElse { throw it }
+        require(existingAction == null) { "Сначала подтверди или отмени ожидающее действие." }
         require(record.title.isNotBlank()) { "У записи должно быть название." }
         require(record.category.isNotBlank()) { "У записи должна быть категория." }
         val json = JSONObject()
@@ -129,6 +131,10 @@ object AiToolEngine {
         val existingPending = loadPendingAction(context).getOrElse { throw it }
         require(existingPending == null) {
             "Уже есть неподтверждённое действие. Сначала подтверди или отмени его."
+        }
+        val legacyPending = loadPending(context).getOrElse { throw it }
+        require(legacyPending == null) {
+            "Уже есть неподтверждённый черновик записи. Сначала подтверди или отмени его."
         }
 
         val records = HealthMemoryStore.loadResult(context).getOrElse { throw it }
