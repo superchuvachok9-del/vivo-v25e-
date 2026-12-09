@@ -49,6 +49,11 @@ and installing a debug build.
 - [ ] Attempt more than two tool rounds. Expected: bounded rejection.
 - [ ] Configure a provider/model that rejects tools parameters. Expected: one retry without
       tools, then ordinary chat completion.
+- [ ] Ask an ordinary health question without mentioning saved personal records.
+      Expected: the request contains no local search tool and no records are read.
+- [ ] Ask "учитывая мои сохранённые записи, что важно о сне?" Expected: read-only search
+      tools are offered and used only if the model decides they are relevant.
+- [ ] Attempt search_records with an empty query. Expected: rejected; no record listing.
 - [ ] Verify ordinary chat works when tools are disabled for the provider.
 
 ## Confirmation recovery and idempotency
