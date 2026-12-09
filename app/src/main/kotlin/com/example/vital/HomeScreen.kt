@@ -26,8 +26,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
         item {
             Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Text("СРЕДА, 9 ДЕКАБРЯ",color=VitalColors.textMuted,style=MaterialTheme.typography.labelMedium)
-                Text("Здоровье —
-это история.",color=VitalColors.textPrimary,style=MaterialTheme.typography.displayLarge)
+                Text("Здоровье — это история.",color=VitalColors.textPrimary,style=MaterialTheme.typography.displayLarge)
                 Text("Собирай её постепенно. VITAL поможет увидеть связи и изменения.",color=VitalColors.textSecondary,style=MaterialTheme.typography.bodyMedium)
             }
         }
@@ -38,8 +37,7 @@ fun HomeScreen(modifier: Modifier, onOpenAi: () -> Unit, onOpenData: () -> Unit,
                     Spacer(Modifier.weight(1f))
                     AiOrb(orbSize=58.dp)
                 }
-                Text("Понимай больше
-о своём здоровье.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+                Text("Понимай больше о своём здоровье.",color=Color.White,style=MaterialTheme.typography.headlineMedium)
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                     Text("Задать вопрос",color=Color.White,style=MaterialTheme.typography.labelLarge)
                     Text("↗",color=VitalColors.lime,fontSize=18.sp)
