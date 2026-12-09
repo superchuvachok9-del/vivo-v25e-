@@ -28,96 +28,95 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
     LazyColumn(
-        modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
-        verticalArrangement = Arrangement.spacedBy(19.dp),
-        contentPadding = PaddingValues(top = 21.dp, bottom = 34.dp)
+        modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 21.dp),
+        verticalArrangement = Arrangement.spacedBy(21.dp),
+        contentPadding = PaddingValues(top = 23.dp, bottom = 38.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("VITAL / HEALTH OVERVIEW", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                    Text("Здоровье", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
-                    Text("Спокойный взгляд на важное.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("VITAL / HEALTH", color = VitalColors.turquoise, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("Твоё здоровье", color = VitalColors.textPrimary, style = MaterialTheme.typography.displaySmall)
+                    Text("Наблюдай. Сравнивай. Понимай.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                AiOrb(orbSize = 58.dp)
+                AiOrb(orbSize = 48.dp)
             }
         }
         item {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF173B32), Color(0xFF315F4D), Color(0xFF527C6C))))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("HEALTH STATUS", color = Color.White.copy(alpha = .7f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("ЛИЧНАЯ СВОДКА", color = VitalColors.lime, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("СЕЙЧАС", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("—", color = VitalColors.textPrimary, fontSize = 66.sp, lineHeight = 70.sp, fontWeight = FontWeight.Light)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.padding(bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("нет общей оценки", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text("недостаточно данных", color = VitalColors.textMuted, fontSize = 11.sp)
+                    }
                 }
-                Text("Твоя история ещё начинается.", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                Text("Здесь со временем появятся подтверждённые показатели, важные изменения и связи между записями.", color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(VitalColors.lime))
-                    Text("ДАННЫХ ПОКА НЕДОСТАТОЧНО ДЛЯ ОЦЕНКИ", color = VitalColors.lime, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+                androidx.compose.material3.HorizontalDivider(color = VitalColors.border, thickness = 1.dp)
+                Text("VITAL не сводит здоровье к одному баллу. Здесь будут видны отдельные показатели и их изменения.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.fillMaxWidth()) {
+                HealthStat(Modifier.weight(1f), "ЗАПИСИ", "—", "пока нет", VitalColors.turquoise)
+                Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
+                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", "—", "пока нет", VitalColors.terracotta)
+                Box(Modifier.width(1.dp).height(83.dp).background(VitalColors.border))
+                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", "—", "нет динамики", VitalColors.violet)
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ИЗМЕНЕНИЯ СО ВРЕМЕНЕМ", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("01 / 03", color = VitalColors.textMuted, fontSize = 9.sp)
+                }
+                Text("Твоя динамика", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                Text("Графики появятся, когда накопятся реальные измерения.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Box(Modifier.fillMaxWidth().height(132.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        for (i in 0..3) {
+                            val y = size.height * i / 3f
+                            drawLine(VitalColors.border, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                        }
+                        drawLine(VitalColors.turquoise.copy(alpha = .65f), Offset(0f, size.height * .72f), Offset(size.width, size.height * .72f), 1.5.dp.toPx())
+                        drawCircle(VitalColors.background, 5.dp.toPx(), Offset(size.width * .92f, size.height * .72f))
+                        drawCircle(VitalColors.turquoise, 3.dp.toPx(), Offset(size.width * .92f, size.height * .72f))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("ПЕРВЫЕ ЗАПИСИ", color = VitalColors.textMuted, fontSize = 8.sp, letterSpacing = .7.sp)
+                    Text("ПОЯВЯТСЯ ЗДЕСЬ", color = VitalColors.textMuted, fontSize = 8.sp, letterSpacing = .7.sp)
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("ИСТОРИЯ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Последние события", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(VitalColors.terracotta))
+                        Box(Modifier.width(1.dp).height(55.dp).background(VitalColors.border))
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Твоя история начнётся здесь", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text("Добавленные анализы, измерения и заметки появятся в хронологическом порядке.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = .13f))
-                        .clickable { onOpenData() }.padding(15.dp),
+                    Modifier.fillMaxWidth().clickable { onOpenData() }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Добавить медицинскую запись", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    Text("↗", color = VitalColors.lime, fontSize = 20.sp)
+                    Text("Перейти к записям", Modifier.weight(1f), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                    Text("↗", color = VitalColors.mint, fontSize = 18.sp)
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HealthStat(Modifier.weight(1f), "ЗАПИСИ", "—", "нет записей", VitalColors.turquoise)
-                HealthStat(Modifier.weight(1f), "ИЗМЕРЕНИЯ", "—", "нет измерений", VitalColors.terracotta)
-                HealthStat(Modifier.weight(1f), "ТРЕНДЫ", "—", "пока рано", VitalColors.violet)
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("LONGITUDINAL VIEW", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                Text("Динамика во времени", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                Text("Графики будут строиться только по твоим фактическим измерениям.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        item {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(VitalColors.surface)
-                    .border(1.dp, VitalColors.border, RoundedCornerShape(23.dp)).padding(17.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ОБЗОР ПОКАЗАТЕЛЕЙ", Modifier.weight(1f), color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-                    Text("НЕТ ДАННЫХ", color = VitalColors.warning, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Canvas(Modifier.fillMaxWidth().height(116.dp)) {
-                    for (i in 0..3) {
-                        val y = size.height * i / 3f
-                        drawLine(VitalColors.border, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                    }
-                    drawLine(VitalColors.turquoise.copy(alpha = .45f), Offset(0f, size.height * .5f), Offset(size.width, size.height * .5f), 1.5.dp.toPx(), pathEffect = null)
-                }
-                Text("Добавь измерения, чтобы увидеть персональные графики с датами, единицами и референсными диапазонами.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("CHRONOLOGY", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                        Text("Лента здоровья", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                    }
-                    Text("Все записи  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { onOpenData() }.padding(5.dp))
-                }
-                EmptyState("История пока пуста", "Добавленные анализы, измерения, препараты и заметки появятся здесь в хронологическом порядке.", "Перейти к данным", onOpenData)
-            }
-        }
-        item {
-            Text("VITAL не выставляет диагнозы по отсутствующим данным и отделяет подтверждённые факты от предположений.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            Text("Подробные показатели, референсные интервалы и выводы будут доступны только при наличии исходных данных.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
