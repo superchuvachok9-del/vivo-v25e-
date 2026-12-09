@@ -17,8 +17,10 @@ references, not runtime dependencies.
   the same record rather than creating a duplicate.
 - Local record search is available in chat with commands such as
   "найди мои записи о сне" or "покажи мои записи".
-- Local record update and delete primitives exist in `AiToolEngine`; they are not yet
-  exposed as autonomous model actions or natural-language chat commands.
+- Local record create, update, and delete operations are routed through `AiToolEngine`.
+  Library edits validate required fields and ISO dates; destructive deletion remains behind
+  an explicit confirmation dialog. These operations are not yet exposed as autonomous model
+  actions or natural-language chat commands.
 - A pending save is never silently discarded when the user sends an unrelated message.
 - If contextual extraction fails or cloud consent is unavailable, VITAL does not save a raw
   transcript as if it were a meaningful note. It asks the user to clarify or enable the
@@ -45,7 +47,7 @@ references, not runtime dependencies.
    every OpenAI-compatible endpoint supports identical features.
 2. Add schema-versioned action envelopes with typed arguments, validation errors, and
    idempotency keys.
-3. Expose search, update, and delete through a controlled action-confirmation UI.
+3. Expose search, update, and delete as controlled chat actions with preview and confirmation.
 4. Replace extractive chat summaries with stable message IDs and summary ranges.
 5. Add automated tests for parser intent, malformed model output, confirmation recovery,
    duplicate confirmation, archive read failures, and explicit deletion.
