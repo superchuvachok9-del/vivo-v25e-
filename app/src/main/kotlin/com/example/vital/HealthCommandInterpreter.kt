@@ -1,0 +1,76 @@
+package com.example.vital
+
+import java.time.LocalDate
+
+/**
+ * Deterministic local command handling for health-record writes.
+ * A record is written only after an explicit save verb, or after the user
+ * confirms the follow-up question for a clearly parsed health fact.
+ */
+object HealthCommandInterpreter {
+    data class Detection(val record: HealthRecord, val explicitSave: Boolean)
+
+    private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести)\\b")
+    private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да, сохрани", "да, запиши")
+    private val no = setOf("нет", "не надо", "не сохраняй", "не записывай", "просто обсудим", "не нужно")
+
+    fun isYes(text: String): Boolean = normalize(text) in yes
+    fun isNo(text: String): Boolean = normalize(text) in no
+
+    fun detect(text: String): Detection? {
+        val explicit = saveVerb.containsMatchIn(text)
+        val record = parseKnownMetric(text) ?: if (explicit) noteRecord(text) else null
+        return record?.let { Detection(it, explicit) }
+    }
+
+    private fun parseKnownMetric(text: String): HealthRecord? {
+        val normalized = text.lowercase()
+        val date = LocalDate.now().toString()
+
+        fun match(pattern: Regex): MatchResult? = pattern.find(normalized)
+        fun record(title: String, value: String, unit: String, category: String = "Измерение") =
+            HealthRecord(
+                category = category,
+                title = title,
+                value = value.replace(',', '.'),
+                unit = unit,
+                date = date,
+                notes = "",
+                source = "Введено пользователем в чате VITAL",
+                verified = false
+            )
+
+        val number = "([0-9]+(?:[.,][0-9]+)?)"
+        val weight = match(Regex("(?:вес|вешу)\\D{0,24}$number\\s*(кг|килограмм(?:а|ов)?)"))
+        if (weight != null) return record("Вес", weight.groupValues[1], "кг")
+
+        val height = match(Regex("(?:рост)\\D{0,24}$number\\s*(см|сантиметр(?:а|ов)?)"))
+        if (height != null) return record("Рост", height.groupValues[1], "см")
+
+        val temperature = match(Regex("(?:температура|температура тела)\\D{0,24}$number\\s*(°?c|°?с|градус(?:а|ов)?)"))
+        if (temperature != null) return record("Температура тела", temperature.groupValues[1], "°C")
+
+        val pulse = match(Regex("(?:пульс)\\D{0,24}$number\\s*(уд/?мин|ударов(?: в минуту)?|bpm)?"))
+        if (pulse != null) return record("Пульс", pulse.groupValues[1], "уд/мин")
+
+        val pressure = match(Regex("(?:давление|артериальное давление)\\D{0,24}([0-9]{2,3})\\s*[/\\\\-]\\s*([0-9]{2,3})"))
+        if (pressure != null) return record("Артериальное давление", "${pressure.groupValues[1]}/${pressure.groupValues[2]}", "мм рт. ст.")
+
+        return null
+    }
+
+    private fun noteRecord(text: String): HealthRecord {
+        val content = text.replace(saveVerb, "").trim().trim(',', ':', '.', ' ')
+        return HealthRecord(
+            category = "Другое",
+            title = "Заметка из чата VITAL",
+            date = LocalDate.now().toString(),
+            notes = content.ifBlank { text.trim() },
+            source = "Сохранено по явной команде пользователя",
+            verified = false
+        )
+    }
+
+    private fun normalize(text: String): String =
+        text.lowercase().trim().replace(Regex("[.!?]+$"), "").replace(Regex("\\s+"), " ")
+}
