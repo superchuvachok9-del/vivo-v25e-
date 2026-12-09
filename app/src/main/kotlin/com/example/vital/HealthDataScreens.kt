@@ -188,7 +188,7 @@ fun DataScreen(modifier: Modifier) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LibraryTile(Modifier.weight(1f), "＋", "Добавить вручную", "Запись или показатель", VitalColors.mint) { showAdd = true }
-                LibraryTile(Modifier.weight(1f), "▧", "Импортировать", "Фото или документ", VitalColors.blue) { showAdd = true }
+                LibraryTile(Modifier.weight(1f), "✎", "Другая запись", "Свободная заметка", VitalColors.blue) { chosen = "Другое"; showAdd = true }
             }
         }
         item {
