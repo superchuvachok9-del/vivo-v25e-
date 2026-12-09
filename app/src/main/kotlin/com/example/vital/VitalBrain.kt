@@ -30,7 +30,7 @@ object VitalBrain {
         }
     }
 
-    fun saveAssistantNote(context: Context, answer: String): HealthRecord {
+    fun saveAssistantNote(context: Context, answer: String): Result<HealthRecord> {
         val record = HealthRecord(
             category = "Другое",
             title = "Заметка из диалога с VITAL",
@@ -39,7 +39,6 @@ object VitalBrain {
             source = "Сохранено пользователем из ответа VITAL",
             verified = false
         )
-        HealthMemoryStore.save(context, record)
-        return record
+        return HealthMemoryStore.save(context, record).map { record }
     }
 }
