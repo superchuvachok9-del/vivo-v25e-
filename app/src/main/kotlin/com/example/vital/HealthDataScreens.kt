@@ -1,5 +1,7 @@
 package com.example.vital
 
+import android.content.Intent
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -386,6 +388,8 @@ fun ProfileScreen(modifier: Modifier) {
     var loadingModels by remember { mutableStateOf(false) }
     var providerMessage by remember { mutableStateOf("") }
     var showModels by remember { mutableStateOf(false) }
+    var showDeleteRecords by remember { mutableStateOf(false) }
+    var profileNotice by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
@@ -422,8 +426,31 @@ fun ProfileScreen(modifier: Modifier) {
                 Text("Открыть настройки  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
             }
         }
-        item { ProfileGroup("ВНЕШНИЙ ВИД", listOf("Тема оформления" to "Светлая, тёмная или системная", "Язык" to "Автоматически или вручную", "Регион медицины" to "Локальные рекомендации и единицы измерения")) }
-        item { ProfileGroup("ПРИВАТНОСТЬ", listOf("Хранение данных" to "Контроль локальных записей", "Экспорт" to "Получить копию информации", "Удаление" to "Удалить записи и настройки")) }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(19.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("ВНЕШНИЙ ВИД", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Сейчас доступна светлая тема и русский интерфейс.", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                Text("Переключение светлой/тёмной темы, языков и региона пока не реализовано — не показываем эти пункты как работающие настройки.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(horizontal = 15.dp, vertical = 5.dp)) {
+                Text("ДАННЫЕ И ПРИВАТНОСТЬ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                ProfileActionRow("Экспортировать записи", "Поделиться копией личной библиотеки в JSON") {
+                    runCatching {
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_SUBJECT, "Экспорт данных VITAL")
+                            putExtra(Intent.EXTRA_TEXT, HealthMemoryStore.exportJson(context))
+                        }
+                        context.startActivity(Intent.createChooser(share, "Экспорт данных VITAL"))
+                    }.onFailure { profileNotice = "Не удалось открыть меню экспорта: ${it.message ?: "ошибка"}" }
+                }
+                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
+                ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
+            }
+        }
+        if (profileNotice.isNotBlank()) item { Text(profileNotice, color = VitalColors.success, style = MaterialTheme.typography.bodySmall) }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surfaceSoft).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ПРИВАТНОСТЬ AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -520,8 +547,35 @@ fun ProfileScreen(modifier: Modifier) {
             dismissButton = { TextButton(onClick = { AiProvider.clearKey(context); apiKey = ""; providerMessage = "Ключ удалён с устройства." }) { Text("Удалить ключ", color = VitalColors.warning) } }
         )
     }
+
+    if (showDeleteRecords) {
+        AlertDialog(
+            onDismissRequest = { showDeleteRecords = false },
+            containerColor = VitalColors.surface,
+            title = { Text("Удалить все записи?", color = VitalColors.textPrimary) },
+            text = { Text("Все записи здоровья на этом устройстве будут удалены без возможности восстановления. История AI-диалога и API-подключения останутся.", color = VitalColors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    HealthMemoryStore.clearRecords(context)
+                    showDeleteRecords = false
+                    profileNotice = "Локальные записи здоровья удалены."
+                }) { Text("Удалить записи", color = VitalColors.critical) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteRecords = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
+        )
+    }
 }
 
+@Composable
+private fun ProfileActionRow(title: String, detail: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(detail, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("›", color = VitalColors.mint, fontSize = 23.sp)
+    }
+}
 @Composable
 private fun ProfileGroup(title: String, rows: List<Pair<String, String>>) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
