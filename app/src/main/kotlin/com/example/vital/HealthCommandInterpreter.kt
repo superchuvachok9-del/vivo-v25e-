@@ -10,7 +10,7 @@ import java.time.LocalDate
 object HealthCommandInterpreter {
     data class Detection(val record: HealthRecord, val explicitSave: Boolean)
 
-    private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести)\\b")
+    private val saveVerb = Regex("(?iu)\\b(запиши|записать|сохрани|сохранить|добавь|добавить|внеси|внести|запомни)\\b")
     private val yes = setOf("да", "давай", "сохрани", "запиши", "подтверждаю", "ага", "конечно", "да сохрани", "да запиши")
     private val no = setOf("нет", "не надо", "не сохраняй", "не записывай", "просто обсудим", "не нужно")
     private val negativeSaveIntent = Regex("(?iu)\\b(не\\s+(сохраняй|сохрани|записывай|запиши|записывать|сохранять)|не надо\\s+(сохранять|записывать))\\b")
