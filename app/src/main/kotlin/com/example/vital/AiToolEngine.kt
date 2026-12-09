@@ -77,13 +77,11 @@ object AiToolEngine {
             return Result.failure(it)
         } ?: return Result.failure(IllegalStateException("Нет ожидающей подтверждения записи."))
         return HealthMemoryStore.save(context, pending).map { saved ->
-            // The archive write is idempotent for this stable record ID. If
-            // clearing the draft fails, keep it so the user can safely retry.
-            val cleared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().remove(PENDING_KEY).commit()
-            check(cleared) {
-                "Запись добавлена, но черновик не удалось очистить. Повторное подтверждение безопасно."
-            }
+            // The archive write is idempotent for this stable record ID. Draft
+            // cleanup is best-effort: a cleanup failure must not report a
+            // successfully stored record as a failed save.
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(PENDING_KEY).commit()
             saved
         }
     }
