@@ -699,33 +699,17 @@ object AiProvider {
                     if (rawCalls != null && rawCalls.length() > 0) {
                         // Once a write has been staged, no further model tools may run.
                         // Return the staged proposal for local confirmation instead.
-                        if (pendingAction != null) {
-                            finalReason = "action_followup_error"
-                            break
-                        }
                         if (!toolsEnabled) {
                             if (textPart.isNotBlank()) answerParts.add(textPart)
                             finalReason = reason
                             break
                         }
                         if (toolRounds >= 2) {
-                            if (pendingAction != null) {
-                                finalReason = "action_followup_error"
-                                break
-                            }
                             throw IllegalStateException("Модель превысила лимит последовательных вызовов инструментов.")
                         }
                         val parsedCalls = parseFunctionCalls(message)
-                        if (parsedCalls.isFailure && pendingAction != null) {
-                            finalReason = "action_followup_error"
-                            break
-                        }
                         val calls = parsedCalls.getOrElse { throw it }
                         if (!calls.all { it.name in allowedModelActions }) {
-                            if (pendingAction != null) {
-                                finalReason = "action_followup_error"
-                                break
-                            }
                             throw IllegalArgumentException("Модель запросила действие, которого пользователь не разрешал этим сообщением.")
                         }
                         if (calls.count { it.name != "search_records" } > 1) {
@@ -855,7 +839,7 @@ object AiProvider {
                 }
                 var finalAnswer = answerParts.joinToString("\n\n")
                 if (finalAnswer.isBlank() && pendingAction != null) {
-                    finalAnswer = "Подготовил черновик действия: ${pendingAction?.summary.orEmpty()}. Архив пока не изменён; требуется подтверждение."
+                    finalAnswer = "Подготовил черновик действия: ${pendingAction.summary}. Архив пока не изменён; требуется подтверждение."
                 }
                 if (finalReason == "length") {
                     finalAnswer += "\n\n_Ответ всё ещё достиг лимита модели после двух попыток продолжения. Напиши «Продолжи», чтобы запросить следующую часть._"
