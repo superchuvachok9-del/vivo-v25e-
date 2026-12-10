@@ -94,8 +94,16 @@ and installing a debug build.
 - [ ] Confirm the same draft twice (including process restart between attempts). Expected:
       one record with the same stable ID, not duplicate records.
 - [ ] Force a local storage write failure. Expected: no success message and draft remains.
-- [ ] Force draft cleanup failure after a successful archive write. Expected: successful save
-      is not falsely reported as failed; a later retry remains idempotent.
+- [ ] Force pending-action cleanup failure after a successful create. Expected: the write
+      is reported as successful; after restart, confirming the restored action recognizes the
+      exact existing record and does not create a duplicate.
+- [ ] Force pending-action cleanup failure after a successful update. Expected: after restart,
+      confirming the restored action recognizes the exact proposed snapshot as already applied
+      instead of rejecting it as a stale edit.
+- [ ] Retry a create action when its stable ID already belongs to a different record. Expected:
+      fail closed without overwriting the existing record.
+- [ ] Restore a malformed update/delete action without an original snapshot or with mismatched
+      record IDs. Expected: restoration fails and new writes remain blocked until recovery.
 - [ ] Decline a draft. Expected: pending draft is discarded and no record is created.
 - [ ] Send an unrelated message while a draft is pending. Expected: VITAL asks to resolve
       the pending confirmation and does not silently discard it.
