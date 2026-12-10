@@ -781,10 +781,11 @@ object AiProvider {
                                             planGoal = latestQuestion,
                                             precedingSteps = plannedReadSteps.toList()
                                         )
-                                        stagedResult.fold(
-                                            onSuccess = { pendingAction = it },
-                                            onFailure = { }
-                                        )
+                                        // Read the Result outside a callback so Kotlin's
+                                        // control-flow analysis sees the state transition.
+                                        stagedResult.getOrNull()?.let { staged ->
+                                            pendingAction = staged
+                                        }
                                         stagedResult.fold(
                                             onSuccess = { "Действие подготовлено и сохранено как зашифрованный черновик. Архив пока не изменён. Требуется явное подтверждение пользователя. Сводка: ${it.summary}" },
                                             onFailure = { "Действие не подготовлено: ${it.message ?: "ошибка проверки или локального хранилища"}. Никакие записи не изменены." }
