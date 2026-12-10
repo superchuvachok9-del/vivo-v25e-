@@ -244,7 +244,10 @@ object AiToolEngine {
             originalRecord = json.optJSONObject("original_record")?.let(::recordFromJson)
         ).also {
             require(it.id.isNotBlank() && it.recordId.isNotBlank() &&
-                it.name in setOf("create_record", "update_record", "delete_record")) {
+                it.name in setOf("create_record", "update_record", "delete_record") &&
+                it.record.id == it.recordId &&
+                (it.originalRecord == null || it.originalRecord.id == it.recordId) &&
+                (it.name == "create_record" || it.originalRecord != null)) {
                 "Ожидающее действие повреждено или имеет неизвестный формат."
             }
         }
