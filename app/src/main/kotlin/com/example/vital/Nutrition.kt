@@ -391,11 +391,9 @@ private fun NutritionFoodDialog(meal: String, date: String, onDismiss: () -> Uni
                 OutlinedTextField(name, { name = it }, label = { Text("Продукт или блюдо") }, singleLine = true)
                 OutlinedTextField(portion, { portion = it }, label = { Text("Порция, например 150 г") }, singleLine = true)
                 OutlinedTextField(calories, { calories = it }, label = { Text("Калории, ккал (можно пусто)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(carbs, { carbs = it }, Modifier.weight(1f), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                }
+                OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(fat, { fat = it }, Modifier.fillMaxWidth(), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 Text("Если калории не указать, VITAL рассчитает их по формуле 4/4/9 из введённых БЖУ.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
             }
@@ -453,8 +451,8 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(age, { age = it }, Modifier.weight(1f), label = { Text("Возраст") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                     OutlinedTextField(height, { height = it }, Modifier.weight(1f), label = { Text("Рост, см") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(weight, { weight = it }, Modifier.weight(1f), label = { Text("Вес, кг") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 }
+                OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Вес, кг") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 Text("Активность", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     activityOptions.forEach { (factor, label) ->
@@ -476,11 +474,9 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                 }
                 Text("СВОИ ЦЕЛИ (НЕОБЯЗАТЕЛЬНО)", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
                 OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Калории в день · пусто = авто") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(carbs, { carbs = it }, Modifier.weight(1f), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                }
+                OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(fat, { fat = it }, Modifier.fillMaxWidth(), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 Text("Пустые поля КБЖУ рассчитываются ориентировочно. Ноль означает «рассчитать автоматически».", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
             }
