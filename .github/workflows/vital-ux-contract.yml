@@ -1,0 +1,37 @@
+name: VITAL UX Contracts
+
+on:
+  push:
+    paths:
+      - "app/src/main/kotlin/com/example/vital/MainActivity.kt"
+      - "app/src/main/kotlin/com/example/vital/HomeScreen.kt"
+      - "app/src/main/kotlin/com/example/vital/HealthHub.kt"
+      - "app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"
+      - "app/src/main/kotlin/com/example/vital/Nutrition.kt"
+      - "app/src/main/kotlin/com/example/vital/VitalComponents.kt"
+      - "tools/vital_ux_contract_checks.py"
+      - ".github/workflows/vital-ux-contract.yml"
+  pull_request:
+    paths:
+      - "app/src/main/kotlin/com/example/vital/MainActivity.kt"
+      - "app/src/main/kotlin/com/example/vital/HomeScreen.kt"
+      - "app/src/main/kotlin/com/example/vital/HealthHub.kt"
+      - "app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"
+      - "app/src/main/kotlin/com/example/vital/Nutrition.kt"
+      - "app/src/main/kotlin/com/example/vital/VitalComponents.kt"
+      - "tools/vital_ux_contract_checks.py"
+      - ".github/workflows/vital-ux-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check navigation and nutrition contracts
+        run: python tools/vital_ux_contract_checks.py
