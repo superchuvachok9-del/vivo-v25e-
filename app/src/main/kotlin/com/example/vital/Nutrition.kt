@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -296,11 +297,16 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("VITAL / NUTRITION", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                    Text("Питание", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
-                    Text("Калории и макронутриенты без лишней сложности.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("VITAL / NOURISH", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.4.sp)
+                    Text("Питай свой\nритм.", color = VitalColors.textPrimary, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Без запретов. С вниманием к себе.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("ЦЕЛИ", Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showGoals = true }.padding(horizontal = 13.dp, vertical = 10.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(VitalColors.surfaceSoft)
+                    .clickable { showGoals = true }.padding(horizontal = 13.dp, vertical = 11.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("◎", color = VitalColors.mint, fontSize = 20.sp)
+                    Text("МОИ ЦЕЛИ", color = VitalColors.mint, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .7.sp)
+                }
             }
         }
         if (storageError.isNotBlank()) item {
@@ -324,28 +330,30 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(23.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF1D3D34), Color(0xFF315D4A), Color(0xFF54745B))))
+                .padding(19.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("КАЛОРИИ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = .9.sp)
+                        Text("ЭНЕРГИЯ ЗА ДЕНЬ", color = Color(0xFFC6D9B6), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(totalCalories.toString(), color = VitalColors.textPrimary, fontSize = 39.sp, fontWeight = FontWeight.SemiBold, lineHeight = 43.sp)
-                            Text(" ккал", Modifier.padding(bottom = 5.dp), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                            Text(totalCalories.toString(), color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.SemiBold, lineHeight = 46.sp)
+                            Text(" ккал", Modifier.padding(bottom = 6.dp), color = Color.White.copy(alpha=.72f), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         val difference = (targets?.calories ?: 0) - totalCalories
-                        Text(if (targets == null) "ЦЕЛЬ НЕ ЗАДАНА" else if (difference >= 0) "ОСТАЛОСЬ" else "СВЕРХ ЦЕЛИ", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
-                        Text(if (targets == null) "—" else "${kotlin.math.abs(difference)} ккал", color = if (difference < 0) VitalColors.terracotta else VitalColors.mint, style = MaterialTheme.typography.titleLarge)
+                        Text(if (targets == null) "ОРИЕНТИР" else if (difference >= 0) "ОСТАЛОСЬ" else "СВЕРХ ЦЕЛИ", color = Color.White.copy(alpha=.65f), style = MaterialTheme.typography.labelMedium)
+                        Text(if (targets == null) "—" else "${kotlin.math.abs(difference)} ккал", color = Color(0xFFD8E68B), style = MaterialTheme.typography.titleLarge)
                     }
                 }
-                NutritionBar(totalCalories.toDouble(), targets?.calories?.toDouble() ?: 0.0, VitalColors.mint)
+                NutritionBar(totalCalories.toDouble(), targets?.calories?.toDouble() ?: 0.0, Color(0xFFD8E68B))
                 if (targets == null) {
-                    Text("Настрой цель вручную или рассчитай ориентир по своим параметрам.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    Text("Настроить КБЖУ  →", Modifier.clickable { showGoals = true }.padding(vertical = 3.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                    Text("Настрой ориентир под себя — вручную или с помощью калькулятора.", color = Color.White.copy(alpha=.78f), style = MaterialTheme.typography.bodySmall)
+                    Text("Настроить КБЖУ  →", Modifier.clickable { showGoals = true }.padding(vertical = 3.dp), color = Color(0xFFD8E68B), style = MaterialTheme.typography.labelLarge)
                 } else {
-                    Text("Цель: ${targets.calories} ккал" + if (targets.estimated) " · ориентировочная оценка" else " · задано тобой",
-                        color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Цель: ${targets.calories} ккал" + if (targets.estimated) " · расчётный ориентир" else " · твоя настройка",
+                        color = Color.White.copy(alpha=.65f), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
