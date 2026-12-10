@@ -270,6 +270,7 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoals by remember { mutableStateOf(false) }
     var showFood by remember { mutableStateOf(false) }
+    var editingFood by remember { mutableStateOf<NutritionEntry?>(null) }
     var activeMeal by remember { mutableStateOf("Завтрак") }
     val dayEntries = snapshot.entries.filter { it.date == selectedDate.toString() }
     val totalCalories = dayEntries.sumOf { it.calories }
@@ -375,7 +376,11 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
                     Text("Добавь продукты или блюдо", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 } else {
                     mealEntries.forEach { entry ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable {
+                            editingFood = entry
+                            activeMeal = entry.meal
+                            showFood = true
+                        }, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(entry.name, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 Text(listOf(entry.portion, "Б ${fmtMacro(entry.protein)} · Ж ${fmtMacro(entry.fat)} · У ${fmtMacro(entry.carbs)}").filter { it.isNotBlank() }.joinToString(" · "),
@@ -405,9 +410,16 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
         }
     }
     if (showFood) {
-        NutritionFoodDialog(activeMeal, selectedDate.toString(), onDismiss = { showFood = false }) { entry ->
-            persist(snapshot.copy(entries = listOf(entry) + snapshot.entries))
+        NutritionFoodDialog(activeMeal, selectedDate.toString(), initial = editingFood, onDismiss = {
             showFood = false
+            editingFood = null
+        }) { entry ->
+            val previous = editingFood
+            val updatedEntries = if (previous == null) listOf(entry) + snapshot.entries
+                else snapshot.entries.map { if (it.id == previous.id) entry.copy(id = previous.id) else it }
+            persist(snapshot.copy(entries = updatedEntries))
+            showFood = false
+            editingFood = null
         }
     }
 }
@@ -440,48 +452,81 @@ private fun fmtMacro(value: Double): String =
     if (value % 1.0 == 0.0) value.roundToInt().toString() else "%.1f".format(java.util.Locale.US, value)
 
 @Composable
-private fun NutritionFoodDialog(meal: String, date: String, onDismiss: () -> Unit, onSave: (NutritionEntry) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var portion by remember { mutableStateOf("") }
-    var calories by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
-    var carbs by remember { mutableStateOf("") }
-    var fat by remember { mutableStateOf("") }
+private fun NutritionFoodDialog(
+    meal: String,
+    date: String,
+    initial: NutritionEntry? = null,
+    onDismiss: () -> Unit,
+    onSave: (NutritionEntry) -> Unit
+) {
+    var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var portion by remember(initial?.id) { mutableStateOf(initial?.portion.orEmpty()) }
+    var calories by remember(initial?.id) { mutableStateOf(initial?.calories?.toString().orEmpty()) }
+    var protein by remember(initial?.id) { mutableStateOf(initial?.protein?.let { fmtMacro(it) }.orEmpty()) }
+    var carbs by remember(initial?.id) { mutableStateOf(initial?.carbs?.let { fmtMacro(it) }.orEmpty()) }
+    var fat by remember(initial?.id) { mutableStateOf(initial?.fat?.let { fmtMacro(it) }.orEmpty()) }
     var error by remember { mutableStateOf("") }
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = VitalColors.surface,
-        title = { Text("Добавить в «$meal»", color = VitalColors.textPrimary) },
-        text = {
-            Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Продукт или блюдо") }, singleLine = true)
-                OutlinedTextField(portion, { portion = it }, label = { Text("Порция, например 150 г") }, singleLine = true)
-                OutlinedTextField(calories, { calories = it }, label = { Text("Калории, ккал (можно пусто)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(fat, { fat = it }, Modifier.fillMaxWidth(), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                Text("Если калории не указать, VITAL рассчитает их по формуле 4/4/9 из введённых БЖУ.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val p = if (protein.isBlank()) 0.0 else protein.trim().replace(',', '.').toDoubleOrNull()
-                val c = if (carbs.isBlank()) 0.0 else carbs.trim().replace(',', '.').toDoubleOrNull()
-                val f = if (fat.isBlank()) 0.0 else fat.trim().replace(',', '.').toDoubleOrNull()
-                val explicitCalories = if (calories.isBlank()) null else calories.trim().toIntOrNull()
-                if (name.isBlank()) error = "Укажи название продукта или блюда."
-                else if (p == null || c == null || f == null || (calories.isNotBlank() && explicitCalories == null)) error = "Проверь числовые значения КБЖУ."
-                else {
-                    val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
-                    if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
-                    else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
-                    else onSave(NutritionEntry(date = date, meal = meal, name = name.trim(), portion = portion.trim(), calories = kcal, protein = p, carbs = c, fat = f))
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth(.98f).fillMaxHeight(.94f),
+            shape = RoundedCornerShape(25.dp),
+            color = VitalColors.surface
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (initial == null) "Добавить продукт" else "Изменить продукт",
+                            color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                        Text("Приём пищи · $meal", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("✕", Modifier.clickable { onDismiss() }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
                 }
-            }) { Text("Добавить", color = VitalColors.mint) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) } }
-    )
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Продукт или блюдо") }, singleLine = true)
+                    OutlinedTextField(portion, { portion = it }, Modifier.fillMaxWidth(), label = { Text("Порция, например 150 г") }, singleLine = true)
+                    OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Калории, ккал · можно пусто") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Text("МАКРОНУТРИЕНТЫ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    }
+                    OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Text("Если калории не указать, VITAL рассчитает их по формуле 4/4/9 из введённых БЖУ.",
+                        color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) }
+                    TextButton(onClick = {
+                        val p = if (protein.isBlank()) 0.0 else protein.trim().replace(',', '.').toDoubleOrNull()
+                        val c = if (carbs.isBlank()) 0.0 else carbs.trim().replace(',', '.').toDoubleOrNull()
+                        val f = if (fat.isBlank()) 0.0 else fat.trim().replace(',', '.').toDoubleOrNull()
+                        val explicitCalories = if (calories.isBlank()) null else calories.trim().toIntOrNull()
+                        if (name.isBlank()) error = "Укажи название продукта или блюда."
+                        else if (p == null || c == null || f == null || (calories.isNotBlank() && explicitCalories == null)) error = "Проверь числовые значения КБЖУ."
+                        else {
+                            val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
+                            if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
+                            else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
+                            else onSave(NutritionEntry(
+                                id = initial?.id ?: java.util.UUID.randomUUID().toString(),
+                                date = date, meal = meal, name = name.trim(), portion = portion.trim(),
+                                calories = kcal, protein = p, carbs = c, fat = f
+                            ))
+                        }
+                    }) { Text(if (initial == null) "Добавить в дневник" else "Сохранить изменения", color = VitalColors.mint) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
