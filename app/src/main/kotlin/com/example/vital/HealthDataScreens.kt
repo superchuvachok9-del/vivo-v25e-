@@ -750,18 +750,6 @@ fun ProfileScreen(modifier: Modifier) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF173B32), Color(0xFF315F4D)))).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
-                    Text("V", color = VitalColors.lime, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Твоё пространство", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    Text("Локальный профиль · без обязательных полей", color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).clickable { showAiSettings = true }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("AI PROVIDER", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -770,13 +758,6 @@ fun ProfileScreen(modifier: Modifier) {
                 Text("Подключение нейросети", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                 Text(if (AiProvider.isConfigured(context)) "Модель: ${AiProvider.load(context).model}" else "Выбери сервис, добавь ключ и модель. Ключ хранится зашифрованным на устройстве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("Открыть настройки  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(19.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("ВНЕШНИЙ ВИД", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Сейчас доступна светлая тема и русский интерфейс.", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                Text("Переключение светлой/тёмной темы, языков и региона пока не реализовано — не показываем эти пункты как работающие настройки.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
