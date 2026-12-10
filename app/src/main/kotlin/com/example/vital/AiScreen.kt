@@ -37,6 +37,7 @@ import java.util.UUID
 @Composable
 fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) -> Unit) {
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     val messages = remember { mutableStateListOf<AiChatMessage>().apply { addAll(AiProvider.loadConversation(context)) } }
     var busy by remember { mutableStateOf(false) }
