@@ -454,6 +454,19 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             }
         }
         item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFF203E38), Color(0xFF456B5B)))).padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ТВОЯ ИСТОРИЯ", color = Color(0xFFD8E68B), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("${records.size} записей", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text("${filteredRecords.size} отображается сейчас", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodySmall)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${records.count { it.verified }}", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                    Text("ПРОВЕРЕНО", color = Color(0xFFD8E68B), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                }
+            }
+        }
+        item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
                     .background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(21.dp))
