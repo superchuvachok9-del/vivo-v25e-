@@ -815,6 +815,22 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             focusedLabelColor = VitalColors.mint
                         )
                     )
+                    val capabilityModel = manualModel.trim().ifBlank { model.trim() }
+                    val capabilityState = if (capabilityModel.isBlank()) "unknown" else
+                        AiProvider.toolCallingStatus(
+                            context,
+                            AiProviderSettings(provider.endpoint, capabilityModel, apiKey, provider.id)
+                        )
+                    Text(
+                        when {
+                            provider.id == "opencode" -> "Вызовы инструментов отключены для этого провайдера до проверки совместимости."
+                            capabilityState == "supported" -> "Инструменты модели: поддержка подтверждена."
+                            capabilityState == "unsupported" -> "Инструменты модели: не поддерживаются; обычный чат продолжит работать."
+                            else -> "Инструменты модели: совместимость будет проверена при первом подходящем запросе."
+                        },
+                        color = VitalColors.textMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     if (showModelList && models.isNotEmpty()) {
                         OutlinedTextField(
                             value = modelSearch,
