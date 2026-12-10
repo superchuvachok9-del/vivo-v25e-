@@ -97,6 +97,7 @@ The next design pass intentionally moves beyond form layout. VITAL should feel l
 - Home rebuilt as a daily editorial dashboard: forest-gradient daily rhythm hero, calorie progress dial, compact macro tiles, personal health history and two contextual quick actions.
 - Health overview now has a distinctive forest hero with the latest real measurement and archive context integrated into one composition.
 - Nutrition now has a separate visual identity: “Nourish” editorial header and a forest energy panel for daily calories, remaining target and progress.
+- The stock Material bottom bar is replaced by a custom floating VITAL navigation: four quiet destinations around a distinct central AI action, with a compact active-state marker.
 - Existing encrypted data models, navigation destinations and explicit AI privacy rules remain unchanged.
 
 This is the beginning of a visual-system redesign, not a claim that every screen is finished. Profile, AI workspace, library details, meal diary rows and form interactions still need to be brought into the same design language.
