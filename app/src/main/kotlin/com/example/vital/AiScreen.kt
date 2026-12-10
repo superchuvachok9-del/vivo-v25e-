@@ -481,13 +481,11 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "Чат",
-                modifier = Modifier.weight(1f),
-                color = VitalColors.textPrimary,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("VITAL INTELLIGENCE", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text("Твой AI-помощник", color = VitalColors.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (configured) "Подключён · ${AiProvider.providers.firstOrNull { it.id == activeProviderId }?.name ?: "AI"}" else "Подключи модель, чтобы начать", color = VitalColors.textMuted, fontSize = 10.sp)
+            }
             if (messages.isNotEmpty()) {
                 Box(
                     Modifier.size(40.dp)
@@ -561,6 +559,16 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                                     Text(if (configured) "AI подключён · ${provider.name}" else "Подключи свою AI-модель", color = Color.White.copy(alpha = .88f), fontSize = 10.sp)
                                 }
                             }
+                        }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(VitalColors.surfaceSoft).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AiOrb(orbSize = 27.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Начни с вопроса или задачи", color = VitalColors.textPrimary, style = MaterialTheme.typography.labelLarge)
+                            Text("Личные записи остаются закрытыми, пока ты сам не разрешишь доступ.", color = VitalColors.textMuted, fontSize = 10.sp)
                         }
                     }
                 }
