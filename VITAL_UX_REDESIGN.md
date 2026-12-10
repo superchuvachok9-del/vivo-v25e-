@@ -67,6 +67,8 @@ The follow-up pass changes the interaction pattern:
 - AI provider setup is now a near-full-screen workspace with its own scrolling content and a persistent save/close footer; it no longer competes with the chat in a cramped alert dialog.
 - AI connection settings close only after a successful save, keeping invalid or incomplete configuration visible for correction.
 - The Health library already provides text search across title, value, unit, notes, category, source and date, category filters, sort order and inline edit/delete actions; this pass preserves those behaviors rather than duplicating them elsewhere.
+- Library entries now open a dedicated detail view with the full note, source, date and user-verification state; edit and delete are available from that view without crowding every list row.
+- The Home AI entry is reduced to a compact contextual shortcut instead of a large promotional hero, keeping nutrition and health information visually primary.
 
 These changes preserve the existing local encrypted storage and do not add automatic AI access to health or nutrition records.
 
