@@ -20,6 +20,7 @@ data class AiContextPack(
 object AiMemory {
     private const val PREFS = "vital_ai_settings"
     private const val SUMMARY_KEY = "conversation_summary_v1"
+    private const val SUMMARY_THROUGH_ID_KEY = "conversation_summary_through_id_v1"
     private const val COMPACT_AFTER_MESSAGES = 18
     private const val KEEP_RECENT_MESSAGES = 8
     private const val MAX_SUMMARY_CHARS = 2800
@@ -39,12 +40,24 @@ object AiMemory {
 
         val recentStart = (valid.size - KEEP_RECENT_MESSAGES).coerceAtLeast(0)
         var summarizedCount = prefs.getInt("conversation_summarized_count_v1", 0)
+        val summarizedThroughId = prefs.getString(SUMMARY_THROUGH_ID_KEY, null).orEmpty()
+
+        // Stable message identity is authoritative for new summaries. If the anchor
+        // was trimmed by the 300-message retention cap, the remaining transcript is
+        // newer than the summary and can be sent in full. Legacy count-only summaries
+        // continue to work until the next successful compaction.
+        if (summarizedThroughId.isNotBlank()) {
+            val anchorIndex = valid.indexOfFirst { it.id == summarizedThroughId }
+            summarizedCount = if (anchorIndex >= 0) anchorIndex + 1 else 0
+        }
 
         // If the transcript was cleared or replaced, never attach an unrelated old summary.
         if (summarizedCount > valid.size) {
             summary = ""
             summarizedCount = 0
-            prefs.edit().remove(SUMMARY_KEY).putInt("conversation_summarized_count_v1", 0).apply()
+            prefs.edit().remove(SUMMARY_KEY)
+                .remove(SUMMARY_THROUGH_ID_KEY)
+                .putInt("conversation_summarized_count_v1", 0).apply()
         }
 
         val pendingOldMessages = if (recentStart > summarizedCount) {
@@ -60,6 +73,7 @@ object AiMemory {
             prefs.edit()
                 .putString(SUMMARY_KEY, AiProvider.encryptLocal(summary))
                 .putInt("conversation_summarized_count_v1", recentStart)
+                .putString(SUMMARY_THROUGH_ID_KEY, valid[recentStart - 1].id)
                 .apply()
             summarizedCount = recentStart
             compacted = true
@@ -76,7 +90,10 @@ object AiMemory {
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .remove(SUMMARY_KEY).remove("conversation_summarized_count_v1").apply()
+            .remove(SUMMARY_KEY)
+            .remove("conversation_summarized_count_v1")
+            .remove(SUMMARY_THROUGH_ID_KEY)
+            .apply()
     }
 
     private fun buildSummary(previous: String, messages: List<AiChatMessage>): String {
@@ -121,7 +138,7 @@ object AiMemory {
                 result.add(message)
                 used += message.content.length
             } else if (result.isEmpty()) {
-                result.add(AiChatMessage(message.role, message.content.takeLast(remaining)))
+                result.add(AiChatMessage(message.role, message.content.takeLast(remaining), message.id, message.timestampMillis))
                 used += remaining
             }
         }
