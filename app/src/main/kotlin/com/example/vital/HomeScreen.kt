@@ -95,16 +95,18 @@ fun HomeScreen(
         }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1E4338))
-                    .clickable { onOpenAi() }.padding(17.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(VitalColors.surfaceSoft)
+                    .clickable { onOpenAi() }
+                    .padding(horizontal = 15.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("VITAL AI", color = VitalColors.lime, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                    Text("Есть вопрос? Разберёмся вместе.", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text("Открыть диалог  →", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("НУЖНА ПОМОЩЬ?", color = VitalColors.turquoise, style = MaterialTheme.typography.labelSmall, letterSpacing = .8.sp)
+                    Text("Спросить VITAL AI", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    Text("Откроется личный диалог", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
-                AiOrb(orbSize = 55.dp)
+                Text("→", color = VitalColors.mint, fontSize = 23.sp)
             }
         }
         item {
