@@ -52,7 +52,8 @@ checks = {
     "health library cards open a dedicated detail view": "selectedRecord = record" in health_data and "Подробности записи" in health_data,
     "health detail view exposes source and verification status": 'DetailLine("Источник"' in health_data and 'DetailLine("Проверка"' in health_data and 'DetailLine("Заметки"' in health_data,
     "health detail view offers edit and delete actions": "recordPendingDelete = record; selectedRecord = null" in health_data and "Text(\"Изменить\"" in health_data,
-    "home is a visual daily dashboard, not a stack of generic cards": "ТВОЙ РИТМ СЕГОДНЯ" in home and "DailyCalorieDial" in home and "QuickAction" in home and "HeroSignalArtwork" not in home,\n    "nutrition uses a distinct visual energy hero": "VITAL / NOURISH" in nutrition and "ЭНЕРГИЯ ЗА ДЕНЬ" in nutrition and "Brush.linearGradient" in nutrition,
+    "home is a visual daily dashboard, not a stack of generic cards": "ТВОЙ РИТМ СЕГОДНЯ" in home and "DailyCalorieDial" in home and "QuickAction" in home and "HeroSignalArtwork" not in home,
+    "nutrition uses a distinct visual energy hero": "VITAL / NOURISH" in nutrition and "ЭНЕРГИЯ ЗА ДЕНЬ" in nutrition and "Brush.linearGradient" in nutrition,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
