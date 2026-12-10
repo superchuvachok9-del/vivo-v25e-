@@ -112,6 +112,28 @@ and installing a debug build.
 - [ ] Send an unrelated message while a draft is pending. Expected: VITAL asks to resolve
       the pending confirmation and does not silently discard it.
 
+## Bounded Agent Planner V1
+
+- [ ] Ask to update one clearly named saved record. Expected: the plan shows the successful
+      local search first and the proposed update last; no archive mutation before confirmation.
+- [ ] Ask to delete one clearly named saved record. Expected: the exact unique search is shown
+      as a read step, followed by one delete proposal; user confirmation is still required.
+- [ ] Ask for a new record without needing personal-record lookup. Expected: one-step plan
+      containing only the proposed create action; no unnecessary local search.
+- [ ] Ask a task that needs multiple local searches before one change. Expected: ordered read
+      steps are preserved and shown before the single final write step.
+- [ ] Simulate more than four successful read steps. Expected: plan stops at the five-step
+      total limit and no write is staged.
+- [ ] Return two or more write tool calls in one model response. Expected: reject the batch;
+      no write is staged or committed.
+- [ ] Confirm a plan. Expected: only its single final write action is applied locally; read
+      steps remain read-only.
+- [ ] Restore an encrypted pending action created before planner metadata existed. Expected:
+      it is restored as a compatible one-step plan and remains confirmation-gated.
+- [ ] Tamper with plan step kinds, order, count, or required write step. Expected: restore
+      fails closed and the archive remains unchanged.
+- [ ] Verify a normal conversational question creates no plan and exposes no local tools.
+
 ## Archive integrity
 
 - [ ] Open the data library with an empty archive. Expected: valid empty state.
