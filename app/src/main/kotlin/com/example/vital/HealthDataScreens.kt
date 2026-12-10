@@ -389,6 +389,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     var recordVerified by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf("") }
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
+    var selectedRecord by remember { mutableStateOf<HealthRecord?>(null) }
     var recordPendingDelete by remember { mutableStateOf<HealthRecord?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
     var searchQuery by remember { mutableStateOf("") }
@@ -497,7 +498,8 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         } else {
             items(filteredRecords, key = { it.id }) { record ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(VitalColors.surface)
-                    .border(1.dp, VitalColors.border, RoundedCornerShape(17.dp)).padding(14.dp),
+                    .border(1.dp, VitalColors.border, RoundedCornerShape(17.dp))
+                    .clickable { selectedRecord = record }.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(record.category.uppercase(), Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -507,21 +509,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                     if (record.value.isNotBlank()) Text("${record.value} ${record.unit}", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
                     Text(listOf(record.date, record.notes).filter { it.isNotBlank() }.joinToString(" · "), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text("Изменить", color = VitalColors.mint, fontSize = 11.sp, modifier = Modifier.clickable {
-                            editingRecord = record
-                            chosen = record.category
-                            recordTitle = record.title
-                            recordValue = record.value
-                            recordUnit = record.unit
-                            recordDate = record.date
-                            recordNotes = record.notes
-                            recordVerified = record.verified
-                            showAdd = true
-                        }.padding(5.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Удалить", color = VitalColors.terracotta, fontSize = 11.sp, modifier = Modifier.clickable {
-                            recordPendingDelete = record
-                        }.padding(5.dp))
+                        Text("Подробнее  →", color = VitalColors.mint, fontSize = 11.sp)
                     }
                 }
             }
@@ -686,6 +674,61 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         }
     }
 
+    selectedRecord?.let { record ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { selectedRecord = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth(.96f).fillMaxHeight(.82f),
+                shape = RoundedCornerShape(24.dp),
+                color = VitalColors.surface
+            ) {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(record.category.uppercase(), color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                            Text("Подробности записи", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                        }
+                        Text("✕", Modifier.clickable { selectedRecord = null }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(record.title, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                        if (record.value.isNotBlank()) {
+                            Text("ЗНАЧЕНИЕ", color = VitalColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(listOf(record.value, record.unit).filter { it.isNotBlank() }.joinToString(" "), color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineMedium)
+                        }
+                        DetailLine("Дата", record.date)
+                        DetailLine("Источник", record.source.ifBlank { "Не указан" })
+                        DetailLine("Проверка", if (record.verified) "Подтверждено тобой" else "Не подтверждено")
+                        DetailLine("Заметки", record.notes.ifBlank { "Нет заметок" })
+                        Text("Запись хранится в локальном зашифрованном архиве. AI не получает её автоматически.",
+                            color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { recordPendingDelete = record; selectedRecord = null }) {
+                            Text("Удалить", color = VitalColors.critical)
+                        }
+                        TextButton(onClick = {
+                            editingRecord = record
+                            chosen = record.category
+                            recordTitle = record.title
+                            recordValue = record.value
+                            recordUnit = record.unit
+                            recordDate = record.date
+                            recordNotes = record.notes
+                            recordVerified = record.verified
+                            selectedRecord = null
+                            showAdd = true
+                        }) { Text("Изменить", color = VitalColors.mint) }
+                    }
+                }
+            }
+        }
+    }
+
     recordPendingDelete?.let { record ->
         AlertDialog(
             onDismissRequest = { recordPendingDelete = null },
@@ -705,6 +748,14 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             },
             dismissButton = { TextButton(onClick = { recordPendingDelete = null }) { Text("Отмена", color = VitalColors.textSecondary) } }
         )
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label.uppercase(), color = VitalColors.textMuted, style = MaterialTheme.typography.labelSmall)
+        Text(value, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
