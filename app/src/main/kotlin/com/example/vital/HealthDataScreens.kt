@@ -776,7 +776,7 @@ fun ProfileScreen(modifier: Modifier) {
         }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(horizontal = 15.dp, vertical = 5.dp)) {
-                Text("ДАННЫЕ И ПРИВАТНОСТЬ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("РЕЗЕРВНЫЕ КОПИИ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 ProfileActionRow("Резервная копия здоровья", "Анализы, измерения, препараты и заметки") {
                     HealthMemoryStore.exportJsonResult(context)
                         .onSuccess { json ->
@@ -802,12 +802,23 @@ fun ProfileScreen(modifier: Modifier) {
                 ProfileActionRow("Восстановить дневник питания", "Добавить приёмы пищи из отдельной копии") {
                     importNutritionLauncher.launch(arrayOf("application/json", "text/*"))
                 }
-                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
-                ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
-                Text("Резервная копия JSON не зашифрована. Сохраняй файл в приватном месте и не отправляй его посторонним.", Modifier.padding(bottom = 10.dp), color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Файлы резервных копий не зашифрованы. Храни их в приватном месте и не отправляй посторонним.",
+                    Modifier.padding(top = 8.dp, bottom = 10.dp), color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (profileNotice.isNotBlank()) item { Text(profileNotice, color = VitalColors.success, style = MaterialTheme.typography.bodySmall) }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+                .background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .25f), RoundedCornerShape(19.dp))
+                .padding(horizontal = 15.dp, vertical = 5.dp)) {
+                Text("ОПАСНАЯ ЗОНА", Modifier.padding(top = 11.dp, bottom = 5.dp),
+                    color = VitalColors.critical, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                ProfileActionRow("Удалить все записи здоровья", "Удаляет только локальную библиотеку здоровья") { showDeleteRecords = true }
+            }
+        }
+        if (profileNotice.isNotBlank()) item {
+            Text(profileNotice, color = if (profileNotice.contains("не удалось") || profileNotice.contains("отменён")) VitalColors.critical else VitalColors.success,
+                style = MaterialTheme.typography.bodySmall)
+        }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surfaceSoft).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ПРИВАТНОСТЬ AI", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
