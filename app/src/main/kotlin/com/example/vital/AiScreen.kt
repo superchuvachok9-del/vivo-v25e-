@@ -690,194 +690,211 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     }
 
     if (showSettings) {
-        AlertDialog(
+        androidx.compose.ui.window.Dialog(
             onDismissRequest = { showSettings = false },
-            containerColor = VitalColors.surface,
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Настройки AI", color = VitalColors.textPrimary)
-                    Text("Провайдер, ключ и модель", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("СОХРАНЁННЫЕ ПОДКЛЮЧЕНИЯ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
-                                .clickable { showSavedConnections = true }.padding(13.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(if (savedConnections.isEmpty()) "Пока нет сохранённых подключений" else "Выбрать подключение", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleSmall)
-                                Text(if (savedConnections.isEmpty()) "Сохрани API и модель — они появятся здесь" else "${savedConnections.size} сохранено · ключи хранятся зашифрованно", color = VitalColors.textMuted, fontSize = 10.sp)
-                            }
-                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
-                        }
-                        DropdownMenu(expanded = showSavedConnections, onDismissRequest = { showSavedConnections = false }) {
-                            savedConnections.forEach { saved ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(saved.label, color = VitalColors.textPrimary)
-                                            Text(saved.settings.providerId + " · " + saved.settings.model, color = VitalColors.textMuted, fontSize = 10.sp)
-                                        }
-                                    },
-                                    onClick = {
-                                        AiProvider.setActiveConnection(context, saved)
-                                        selectedProviderId = saved.settings.providerId
-                                        activeProviderId = saved.settings.providerId
-                                        cloudConsent = AiProvider.hasCloudConsent(context, saved.settings.providerId)
-                                        allowHealthContext = HealthMemoryStore.allowAiContext(context, saved.settings.providerId)
-                                        apiKey = saved.settings.apiKey
-                                        model = saved.settings.model
-                                        manualModel = saved.settings.model
-                                        models = emptyList()
-                                        configured = AiProvider.isConfigured(context)
-                                        settingsMessage = "Подключение переключено. История диалога сохранена."
-                                        showSavedConnections = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Text("ПЕРЕКЛЮЧЕНИЕ МОДЕЛЕЙ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Text("Модели продолжают одну переписку: следующей модели передаются недавние сообщения и краткая локальная сводка. Очень длинная история ограничивается по объёму.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    Text("ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Box {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).clickable { showProviderMenu = true }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(provider.name, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                                Text(provider.endpoint, color = VitalColors.textMuted, fontSize = 9.sp)
-                            }
-                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
-                        }
-                        DropdownMenu(expanded = showProviderMenu, onDismissRequest = { showProviderMenu = false }) {
-                            AiProvider.providers.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.name) }, onClick = {
-                                    selectedProviderId = option.id
-                                    allowHealthContext = HealthMemoryStore.allowAiContext(context, option.id)
-                                    val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
-                                    apiKey = saved?.settings?.apiKey.orEmpty()
-                                    model = saved?.settings?.model.orEmpty()
-                                    manualModel = model
-                                    models = emptyList()
-                                    settingsMessage = if (saved != null) "Найдено сохранённое подключение этого провайдера." else "Введи API-ключ и выбери модель."
-                                    showProviderMenu = false
-                                })
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = apiKey,
-                        onValueChange = { apiKey = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("API-ключ") },
-                        placeholder = { Text("Вставь ключ провайдера") },
-                        visualTransformation = if (showApiKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        trailingIcon = {
-                            Text(if (showApiKey) "Скрыть" else "Показать", modifier = Modifier.clickable { showApiKey = !showApiKey }.padding(5.dp), color = VitalColors.mint, fontSize = 10.sp)
-                        },
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = VitalColors.mint,
-                            unfocusedBorderColor = VitalColors.border,
-                            focusedLabelColor = VitalColors.mint
-                        )
-                    )
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth(.98f).fillMaxHeight(.96f),
+                shape = RoundedCornerShape(25.dp),
+                color = VitalColors.surface
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("МОДЕЛЬ", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                        TextButton(
-                            onClick = {
-                                loadingModels = true
-                                settingsMessage = ""
-                                AiProvider.fetchModels(context, AiProviderSettings(provider.endpoint, model, apiKey, provider.id)) { result ->
-                                    loadingModels = false
-                                    result.onSuccess {
-                                        models = it
-                                        showModelList = true
-                                        settingsMessage = if (it.isEmpty()) "Сервис не вернул каталог. Укажи ID модели вручную." else "Выбери модель или введи её ID."
-                                    }.onFailure { settingsMessage = it.message ?: "Не удалось загрузить каталог." }
-                                }
-                            },
-                            enabled = !loadingModels && apiKey.isNotBlank()
-                        ) { Text(if (loadingModels) "Загрузка…" else "Загрузить каталог", color = VitalColors.mint) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Подключение AI", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                            Text("Провайдер, модель и приватность", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("✕", Modifier.clickable { showSettings = false }.padding(8.dp),
+                            color = VitalColors.textMuted, fontSize = 19.sp)
                     }
-                    OutlinedTextField(
-                        value = manualModel,
-                        onValueChange = { manualModel = it; modelSearch = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("ID модели") },
-                        placeholder = { Text("Например: provider/model-name") },
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = VitalColors.mint,
-                            unfocusedBorderColor = VitalColors.border,
-                            focusedLabelColor = VitalColors.mint
-                        )
-                    )
-                    val capabilityModel = manualModel.trim().ifBlank { model.trim() }
-                    val capabilityState = if (capabilityModel.isBlank()) "unknown" else
-                        AiProvider.toolCallingStatus(
-                            context,
-                            AiProviderSettings(provider.endpoint, capabilityModel, apiKey, provider.id)
-                        )
-                    Text(
-                        when {
-                            provider.id == "opencode" -> "Вызовы инструментов отключены для этого провайдера до проверки совместимости."
-                            capabilityState == "supported" -> "Инструменты модели: поддержка подтверждена."
-                            capabilityState == "unsupported" -> "Инструменты модели: не поддерживаются; обычный чат продолжит работать."
-                            else -> "Инструменты модели: совместимость будет проверена при первом подходящем запросе."
-                        },
-                        color = VitalColors.textMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (showModelList && models.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = modelSearch,
-                            onValueChange = { modelSearch = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Поиск модели") }
-                        )
-                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 150.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            items(models.filter { it.contains(modelSearch, ignoreCase = true) }.take(100)) { item ->
-                                Row(Modifier.fillMaxWidth().clickable { model = item; manualModel = item; showModelList = false }.padding(vertical = 9.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item, Modifier.weight(1f), color = if (manualModel == item) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
-                                    if (manualModel == item) Text("✓", color = VitalColors.mint)
-                                }
-                            }
+                    Spacer(Modifier.height(10.dp))
+                                        Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("СОХРАНЁННЫЕ ПОДКЛЮЧЕНИЯ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                                        Box {
+                                            Row(
+                                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
+                                                    .clickable { showSavedConnections = true }.padding(13.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(if (savedConnections.isEmpty()) "Пока нет сохранённых подключений" else "Выбрать подключение", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                                    Text(if (savedConnections.isEmpty()) "Сохрани API и модель — они появятся здесь" else "${savedConnections.size} сохранено · ключи хранятся зашифрованно", color = VitalColors.textMuted, fontSize = 10.sp)
+                                                }
+                                                Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
+                                            }
+                                            DropdownMenu(expanded = showSavedConnections, onDismissRequest = { showSavedConnections = false }) {
+                                                savedConnections.forEach { saved ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Column {
+                                                                Text(saved.label, color = VitalColors.textPrimary)
+                                                                Text(saved.settings.providerId + " · " + saved.settings.model, color = VitalColors.textMuted, fontSize = 10.sp)
+                                                            }
+                                                        },
+                                                        onClick = {
+                                                            AiProvider.setActiveConnection(context, saved)
+                                                            selectedProviderId = saved.settings.providerId
+                                                            activeProviderId = saved.settings.providerId
+                                                            cloudConsent = AiProvider.hasCloudConsent(context, saved.settings.providerId)
+                                                            allowHealthContext = HealthMemoryStore.allowAiContext(context, saved.settings.providerId)
+                                                            apiKey = saved.settings.apiKey
+                                                            model = saved.settings.model
+                                                            manualModel = saved.settings.model
+                                                            models = emptyList()
+                                                            configured = AiProvider.isConfigured(context)
+                                                            settingsMessage = "Подключение переключено. История диалога сохранена."
+                                                            showSavedConnections = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text("ПЕРЕКЛЮЧЕНИЕ МОДЕЛЕЙ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                                        Text("Модели продолжают одну переписку: следующей модели передаются недавние сообщения и краткая локальная сводка. Очень длинная история ограничивается по объёму.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                                        Text("ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                                        Box {
+                                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft).clickable { showProviderMenu = true }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(provider.name, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                                                    Text(provider.endpoint, color = VitalColors.textMuted, fontSize = 9.sp)
+                                                }
+                                                Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
+                                            }
+                                            DropdownMenu(expanded = showProviderMenu, onDismissRequest = { showProviderMenu = false }) {
+                                                AiProvider.providers.forEach { option ->
+                                                    DropdownMenuItem(text = { Text(option.name) }, onClick = {
+                                                        selectedProviderId = option.id
+                                                        allowHealthContext = HealthMemoryStore.allowAiContext(context, option.id)
+                                                        val saved = savedConnections.firstOrNull { it.settings.providerId == option.id }
+                                                        apiKey = saved?.settings?.apiKey.orEmpty()
+                                                        model = saved?.settings?.model.orEmpty()
+                                                        manualModel = model
+                                                        models = emptyList()
+                                                        settingsMessage = if (saved != null) "Найдено сохранённое подключение этого провайдера." else "Введи API-ключ и выбери модель."
+                                                        showProviderMenu = false
+                                                    })
+                                                }
+                                            }
+                                        }
+                                        OutlinedTextField(
+                                            value = apiKey,
+                                            onValueChange = { apiKey = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("API-ключ") },
+                                            placeholder = { Text("Вставь ключ провайдера") },
+                                            visualTransformation = if (showApiKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                            trailingIcon = {
+                                                Text(if (showApiKey) "Скрыть" else "Показать", modifier = Modifier.clickable { showApiKey = !showApiKey }.padding(5.dp), color = VitalColors.mint, fontSize = 10.sp)
+                                            },
+                                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                                focusedBorderColor = VitalColors.mint,
+                                                unfocusedBorderColor = VitalColors.border,
+                                                focusedLabelColor = VitalColors.mint
+                                            )
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("МОДЕЛЬ", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                                            TextButton(
+                                                onClick = {
+                                                    loadingModels = true
+                                                    settingsMessage = ""
+                                                    AiProvider.fetchModels(context, AiProviderSettings(provider.endpoint, model, apiKey, provider.id)) { result ->
+                                                        loadingModels = false
+                                                        result.onSuccess {
+                                                            models = it
+                                                            showModelList = true
+                                                            settingsMessage = if (it.isEmpty()) "Сервис не вернул каталог. Укажи ID модели вручную." else "Выбери модель или введи её ID."
+                                                        }.onFailure { settingsMessage = it.message ?: "Не удалось загрузить каталог." }
+                                                    }
+                                                },
+                                                enabled = !loadingModels && apiKey.isNotBlank()
+                                            ) { Text(if (loadingModels) "Загрузка…" else "Загрузить каталог", color = VitalColors.mint) }
+                                        }
+                                        OutlinedTextField(
+                                            value = manualModel,
+                                            onValueChange = { manualModel = it; modelSearch = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("ID модели") },
+                                            placeholder = { Text("Например: provider/model-name") },
+                                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                                focusedBorderColor = VitalColors.mint,
+                                                unfocusedBorderColor = VitalColors.border,
+                                                focusedLabelColor = VitalColors.mint
+                                            )
+                                        )
+                                        val capabilityModel = manualModel.trim().ifBlank { model.trim() }
+                                        val capabilityState = if (capabilityModel.isBlank()) "unknown" else
+                                            AiProvider.toolCallingStatus(
+                                                context,
+                                                AiProviderSettings(provider.endpoint, capabilityModel, apiKey, provider.id)
+                                            )
+                                        Text(
+                                            when {
+                                                provider.id == "opencode" -> "Вызовы инструментов отключены для этого провайдера до проверки совместимости."
+                                                capabilityState == "supported" -> "Инструменты модели: поддержка подтверждена."
+                                                capabilityState == "unsupported" -> "Инструменты модели: не поддерживаются; обычный чат продолжит работать."
+                                                else -> "Инструменты модели: совместимость будет проверена при первом подходящем запросе."
+                                            },
+                                            color = VitalColors.textMuted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        if (showModelList && models.isNotEmpty()) {
+                                            OutlinedTextField(
+                                                value = modelSearch,
+                                                onValueChange = { modelSearch = it },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Поиск модели") }
+                                            )
+                                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 150.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                                items(models.filter { it.contains(modelSearch, ignoreCase = true) }.take(100)) { item ->
+                                                    Row(Modifier.fillMaxWidth().clickable { model = item; manualModel = item; showModelList = false }.padding(vertical = 9.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(item, Modifier.weight(1f), color = if (manualModel == item) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                                                        if (manualModel == item) Text("✓", color = VitalColors.mint)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Row(Modifier.fillMaxWidth().clickable {
+                                            allowHealthContext = !allowHealthContext
+                                            HealthMemoryStore.setAllowAiContext(context, allowHealthContext, selectedProviderId)
+                                        }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            androidx.compose.material3.Checkbox(
+                                                checked = allowHealthContext,
+                                                onCheckedChange = {
+                                                    allowHealthContext = it
+                                                    HealthMemoryStore.setAllowAiContext(context, it, selectedProviderId)
+                                                }
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Разрешить использовать проверенные записи здоровья", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                                                Text("Только записи, отмеченные тобой как проверенные, могут отправляться этому провайдеру. Разрешение хранится отдельно для каждого провайдера и по умолчанию выключено.", color = VitalColors.textMuted, fontSize = 10.sp)
+                                            }
+                                        }
+                                        if (settingsMessage.isNotBlank()) {
+                                            Text(settingsMessage, color = if (settingsMessage.contains("сохранено")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text("Ключи подключений хранятся локально в зашифрованном виде. Переключение модели не очищает переписку: новая модель получает доступный контекст этого диалога. Используй только сервисы, которым доверяешь.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                    
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { showSettings = false }) {
+                            Text("Закрыть", color = VitalColors.textSecondary)
+                        }
+                        TextButton(onClick = {
+                            saveSettings()
+                            if (settingsMessage.startsWith("Подключение сохранено")) showSettings = false
+                        }) {
+                            Text("Сохранить", color = VitalColors.mint)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().clickable {
-                        allowHealthContext = !allowHealthContext
-                        HealthMemoryStore.setAllowAiContext(context, allowHealthContext, selectedProviderId)
-                    }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(
-                            checked = allowHealthContext,
-                            onCheckedChange = {
-                                allowHealthContext = it
-                                HealthMemoryStore.setAllowAiContext(context, it, selectedProviderId)
-                            }
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Разрешить использовать проверенные записи здоровья", color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
-                            Text("Только записи, отмеченные тобой как проверенные, могут отправляться этому провайдеру. Разрешение хранится отдельно для каждого провайдера и по умолчанию выключено.", color = VitalColors.textMuted, fontSize = 10.sp)
-                        }
-                    }
-                    if (settingsMessage.isNotBlank()) {
-                        Text(settingsMessage, color = if (settingsMessage.contains("сохранено")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("Ключи подключений хранятся локально в зашифрованном виде. Переключение модели не очищает переписку: новая модель получает доступный контекст этого диалога. Используй только сервисы, которым доверяешь.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { saveSettings(); if (apiKey.isNotBlank() && manualModel.trim().ifBlank { model.trim() }.isNotBlank()) showSettings = false }) { Text("Сохранить", color = VitalColors.mint) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Закрыть", color = VitalColors.textSecondary) }
             }
-        )
+        }
     }
 
     if (showConsent) {
