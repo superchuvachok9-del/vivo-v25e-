@@ -27,7 +27,11 @@ and installing a debug build.
 - [ ] Pass a limit below 1 or above 100. Expected: rejected.
 - [ ] Attempt generic dispatch of create_record, update_record, or delete_record.
       Expected: rejected; no record is created, changed, or deleted.
-- [ ] Verify ordinary chat phrases such as "покажи мне пример" do not trigger record search.
+- [ ] Verify ordinary chat phrases such as "покажи мне пример", "найди пример кода",
+      "сравни два подхода" do not expose or trigger record search.
+- [ ] Ask "сравни мои сохранённые анализы" or "учитывая мои записи о сне".
+      Expected: read-only local search is available because the user explicitly refers to
+      their own saved data.
 
 ## Provider-native tool-call parsing
 
