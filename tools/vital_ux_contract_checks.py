@@ -39,7 +39,7 @@ checks = {
     "nutrition food form has persistent bottom actions": "Добавить в дневник" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "fillMaxHeight(.94f)" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "nutrition goals use guided full-height form": "Калькулятор целей КБЖУ" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "profile separates backups from destructive actions": "РЕЗЕРВНЫЕ КОПИИ" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "ОПАСНАЯ ЗОНА" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
-    "health overview avoids decorative AI promotion": "AiOrb(orbSize = 48.dp)" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "Показатели, динамика и напоминания." in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "health overview uses an expressive editorial hero": "Здоровье —\\nэто твоя история." in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "Brush.linearGradient" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
     "nutrition forms remain open on save failure": "fun persist(updated: NutritionSnapshot): Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "if (saved) {" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "nutrition form receives save result": "onSave: (NutritionEntry) -> Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "onSave: (NutritionProfile) -> Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "profile routes to one canonical AI settings destination": "fun ProfileScreen(modifier: Modifier, onOpenAi: () -> Unit)" in health_data and "ProfileScreen(Modifier.padding(padding)) { selectedTab = 2 }" in main and "if (showAiSettings)" not in health_data,
@@ -52,7 +52,7 @@ checks = {
     "health library cards open a dedicated detail view": "selectedRecord = record" in health_data and "Подробности записи" in health_data,
     "health detail view exposes source and verification status": 'DetailLine("Источник"' in health_data and 'DetailLine("Проверка"' in health_data and 'DetailLine("Заметки"' in health_data,
     "health detail view offers edit and delete actions": "recordPendingDelete = record; selectedRecord = null" in health_data and "Text(\"Изменить\"" in health_data,
-    "home AI entry is compact rather than a promotional hero": "Спросить VITAL AI" in home and "AiOrb(orbSize = 55.dp)" not in home,
+    "home is a visual daily dashboard, not a stack of generic cards": "ТВОЙ РИТМ СЕГОДНЯ" in home and "DailyCalorieDial" in home and "QuickAction" in home and "HeroSignalArtwork" not in home,\n    "nutrition uses a distinct visual energy hero": "VITAL / NOURISH" in nutrition and "ЭНЕРГИЯ ЗА ДЕНЬ" in nutrition and "Brush.linearGradient" in nutrition,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
