@@ -61,6 +61,8 @@ The follow-up pass changes the interaction pattern:
 - Profile backup/import actions are grouped separately from destructive archive deletion, which now has a visually distinct “ОПАСНАЯ ЗОНА” section.
 - The Health overview header no longer uses a decorative AI orb; its subtitle now describes the actual contents of the screen.
 - Nutrition forms report storage failures without discarding the user's input or closing the form.
+- Profile no longer contains a second, separate AI provider editor. Its AI connection card opens the canonical AI destination, so provider/model/key changes have one source of truth.
+- Reminder creation uses a near-full-height form with a dedicated scroll area, clear date/time grouping, a daily-repeat explanation and persistent save/cancel actions.
 
 These changes preserve the existing local encrypted storage and do not add automatic AI access to health or nutrition records.
 
