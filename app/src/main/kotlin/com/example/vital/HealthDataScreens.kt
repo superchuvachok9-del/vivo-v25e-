@@ -334,7 +334,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         recordVerified = false
     }
     val availableCategories = remember(records) {
-        (listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое") + records.map { it.category })
+        (listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Другое") + records.map { it.category })
             .filter { it.isNotBlank() }.distinct().sorted()
     }
     val filteredRecords = records
@@ -507,7 +507,6 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                                 "Препарат или добавка" -> "Название препарата"
                                 "Измерение" -> "Что измеряем"
                                 "Самочувствие" -> "Что ты ощущаешь"
-                                "Питание" -> "Продукт или приём пищи"
                                 else -> "Название записи"
                             }
                             OutlinedTextField(
@@ -515,7 +514,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                                 label = { Text(titleLabel) }, shape = RoundedCornerShape(14.dp)
                             )
-                            if (chosen in listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Питание")) {
+                            if (chosen in listOf("Лабораторный результат", "Препарат или добавка", "Измерение")) {
                                 OutlinedTextField(
                                     value = recordValue, onValueChange = { recordValue = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -546,7 +545,6 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                                 "Препарат или добавка" -> "Схема приёма, назначение, дата окончания"
                                 "Измерение" -> "Условия измерения и комментарии"
                                 "Самочувствие" -> "Описание, интенсивность, продолжительность"
-                                "Питание" -> "Состав, время и комментарии"
                                 else -> "Заметка и источник"
                             }
                             OutlinedTextField(
