@@ -543,72 +543,122 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
     var carbs by remember { mutableStateOf(if (profile.carbsTarget > 0) profile.carbsTarget.toString() else "") }
     var error by remember { mutableStateOf("") }
     val activityOptions = listOf(1.2 to "Минимальная", 1.375 to "Низкая", 1.55 to "Средняя", 1.725 to "Высокая", 1.9 to "Очень высокая")
-    val estimateProfile = NutritionProfile(sex, age.toIntOrNull() ?: 0, height.toDoubleOrNull() ?: 0.0, weight.toDoubleOrNull() ?: 0.0, activity, goal)
+    val estimateProfile = NutritionProfile(sex, age.toIntOrNull() ?: 0, height.trim().replace(',', '.').toDoubleOrNull() ?: 0.0, weight.trim().replace(',', '.').toDoubleOrNull() ?: 0.0, activity, goal)
     val estimate = NutritionCalculator.targets(estimateProfile)
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = VitalColors.surface,
-        title = { Text("Цели КБЖУ", color = VitalColors.textPrimary) },
-        text = {
-            Column(Modifier.heightIn(max = 570.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("ПАРАМЕТРЫ ДЛЯ ОЦЕНКИ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
-                Text("Пол", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Мужской", "Женский").forEach { option ->
-                        Text(option, Modifier.clip(RoundedCornerShape(12.dp)).background(if (sex == option) VitalColors.mint else VitalColors.surfaceSoft).clickable { sex = option }.padding(horizontal = 12.dp, vertical = 9.dp),
-                            color = if (sex == option) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth(.98f).fillMaxHeight(.94f),
+            shape = RoundedCornerShape(25.dp),
+            color = VitalColors.surface
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Калькулятор целей КБЖУ", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                        Text("Ориентир можно изменить вручную", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
+                    Text("✕", Modifier.clickable { onDismiss() }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(age, { age = it }, Modifier.weight(1f), label = { Text("Возраст") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(height, { height = it }, Modifier.weight(1f), label = { Text("Рост, см") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                }
-                OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Вес, кг") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                Text("Активность", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    activityOptions.forEach { (factor, label) ->
-                        Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (activity == factor) VitalColors.surfaceSoft else Color.Transparent).clickable { activity = factor }.padding(9.dp),
-                            color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("ПАРАМЕТРЫ ДЛЯ РАСЧЁТА", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                    Text("Пол", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Мужской", "Женский").forEach { option ->
+                            Text(option, Modifier.clip(RoundedCornerShape(12.dp))
+                                .background(if (sex == option) VitalColors.mint else VitalColors.surfaceSoft)
+                                .clickable { sex = option }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                color = if (sex == option) Color.White else VitalColors.textSecondary,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
                     }
-                }
-                Text("Цель", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Снижение", "Поддержание", "Набор").forEach { option ->
-                        Text(option, Modifier.clip(RoundedCornerShape(11.dp)).background(if (goal == option) VitalColors.mint else VitalColors.surfaceSoft).clickable { goal = option }.padding(horizontal = 9.dp, vertical = 9.dp),
-                            color = if (goal == option) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(age, { age = it }, Modifier.weight(1f), label = { Text("Возраст") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                        OutlinedTextField(height, { height = it }, Modifier.weight(1f), label = { Text("Рост, см") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                     }
+                    OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Вес, кг") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Text("Уровень активности", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        activityOptions.forEach { (factor, label) ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                    .background(if (activity == factor) VitalColors.surfaceSoft else Color.Transparent)
+                                    .clickable { activity = factor }.padding(horizontal = 11.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, Modifier.weight(1f), color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                                if (activity == factor) Text("✓", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    Text("Цель", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Снижение", "Поддержание", "Набор").forEach { option ->
+                            Text(option, Modifier.clip(RoundedCornerShape(11.dp))
+                                .background(if (goal == option) VitalColors.mint else VitalColors.surfaceSoft)
+                                .clickable { goal = option }.padding(horizontal = 10.dp, vertical = 10.dp),
+                                color = if (goal == option) Color.White else VitalColors.textSecondary,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (estimate != null) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                            .background(VitalColors.surfaceSoft).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("РАСЧЁТНЫЙ ОРИЕНТИР", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                            Text("${estimate.calories} ккал в день", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                            Text("Б ${estimate.protein} г · Ж ${estimate.fat} г · У ${estimate.carbs} г",
+                                color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text("Это расчётная оценка, а не медицинское назначение.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        Text("Заполни пол, возраст, рост и вес, чтобы получить ориентировочную оценку. Цели можно задать вручную.",
+                            color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("СВОИ ЦЕЛИ · НЕОБЯЗАТЕЛЬНО", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Калории в день · пусто = авто") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                        OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    }
+                    OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    Text("Если не задать БЖУ вручную, белки и жиры рассчитываются как ориентиры от веса (1,6 и 0,8 г/кг), углеводы — из оставшейся калорийности. Это не медицинское назначение.",
+                        color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
                 }
-                if (estimate != null) {
-                    Text("Ориентировочная цель по введённым параметрам: ${estimate.calories} ккал. Это расчётная оценка, а не медицинское назначение.", color = VitalColors.success, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text("Заполни пол, возраст, рост и вес, чтобы получить ориентировочную оценку. Можно задать цели вручную ниже.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) }
+                    TextButton(onClick = {
+                        val ageValue = age.toIntOrNull() ?: 0
+                        val heightValue = height.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                        val weightValue = weight.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                        val calorieValue = if (calories.isBlank()) 0 else calories.toIntOrNull()
+                        val p = if (protein.isBlank()) 0 else protein.toIntOrNull()
+                        val c = if (carbs.isBlank()) 0 else carbs.toIntOrNull()
+                        val f = if (fat.isBlank()) 0 else fat.toIntOrNull()
+                        if (calorieValue == null || p == null || c == null || f == null) error = "Введи целые числовые значения целей или оставь поле пустым."
+                        else if (listOf(calorieValue, p, c, f).any { it < 0 }) error = "Цели не могут быть отрицательными."
+                        else if (age.isNotBlank() && ageValue !in 14..100) error = "Проверь возраст (14–100)."
+                        else if (height.isNotBlank() && heightValue !in 100.0..230.0) error = "Проверь рост (100–230 см)."
+                        else if (weight.isNotBlank() && weightValue !in 30.0..300.0) error = "Проверь вес (30–300 кг)."
+                        else if (sex.isBlank() && (age.isNotBlank() || height.isNotBlank() || weight.isNotBlank())) error = "Выбери пол для расчёта или очисти параметры."
+                        else onSave(NutritionProfile(sex, ageValue, heightValue, weightValue, activity, goal, calorieValue, p, c, f))
+                    }) { Text("Сохранить цели", color = VitalColors.mint) }
                 }
-                Text("СВОИ ЦЕЛИ (НЕОБЯЗАТЕЛЬНО)", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
-                OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Калории в день · пусто = авто") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(fat, { fat = it }, Modifier.fillMaxWidth(), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("Если не задать БЖУ вручную, белки и жиры рассчитываются как ориентиры от веса (1,6 и 0,8 г/кг), углеводы — из оставшейся калорийности. Это не медицинское назначение; при необходимости укажи свои значения.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val ageValue = age.toIntOrNull() ?: 0
-                val heightValue = height.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val weightValue = weight.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val calorieValue = if (calories.isBlank()) 0 else calories.toIntOrNull()
-                val p = if (protein.isBlank()) 0 else protein.toIntOrNull()
-                val c = if (carbs.isBlank()) 0 else carbs.toIntOrNull()
-                val f = if (fat.isBlank()) 0 else fat.toIntOrNull()
-                if (calorieValue == null || p == null || c == null || f == null) error = "Введи целые числовые значения целей или оставь поле пустым."
-                else if (listOf(calorieValue, p, c, f).any { it < 0 }) error = "Цели не могут быть отрицательными."
-                else if (age.isNotBlank() && ageValue !in 14..100) error = "Проверь возраст (14–100)."
-                else if (height.isNotBlank() && heightValue !in 100.0..230.0) error = "Проверь рост (100–230 см)."
-                else if (weight.isNotBlank() && weightValue !in 30.0..300.0) error = "Проверь вес (30–300 кг)."
-                else onSave(NutritionProfile(sex, ageValue, heightValue, weightValue, activity, goal, calorieValue, p, c, f))
-            }) { Text("Сохранить цели", color = VitalColors.mint) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) } }
-    )
+        }
+    }
 }
