@@ -56,7 +56,7 @@ for label, ok in checks:
         failed.append(label)
 
 if failed:
-    print(f"\\n{len(failed)} contract check(s) failed.", file=sys.stderr)
+    print(f"\n{len(failed)} contract check(s) failed.", file=sys.stderr)
     sys.exit(1)
 
-print(f"\\nAll {len(checks)} static AI-core contract checks passed.")
+print(f"\nAll {len(checks)} static AI-core contract checks passed.")
