@@ -58,6 +58,9 @@ The follow-up pass changes the interaction pattern:
 - Existing food entries can be tapped and edited without creating a duplicate record; their stable IDs are preserved.
 - The target calculator uses a guided full-height layout and clearly distinguishes a calculated estimate from a manually configured target.
 - The health archive screen is labelled “Библиотека” to match its location inside the Health destination.
+- Profile backup/import actions are grouped separately from destructive archive deletion, which now has a visually distinct “ОПАСНАЯ ЗОНА” section.
+- The Health overview header no longer uses a decorative AI orb; its subtitle now describes the actual contents of the screen.
+- Nutrition forms report storage failures without discarding the user's input or closing the form.
 
 These changes preserve the existing local encrypted storage and do not add automatic AI access to health or nutrition records.
 
