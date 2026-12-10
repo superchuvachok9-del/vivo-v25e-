@@ -1,0 +1,498 @@
+package com.example.vital
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class NutritionProfile(
+    val sex: String = "",
+    val age: Int = 0,
+    val heightCm: Double = 0.0,
+    val weightKg: Double = 0.0,
+    val activityFactor: Double = 1.2,
+    val goal: String = "Поддержание",
+    val calorieTarget: Int = 0,
+    val proteinTarget: Int = 0,
+    val carbsTarget: Int = 0,
+    val fatTarget: Int = 0
+)
+
+data class NutritionEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val date: String,
+    val meal: String,
+    val name: String,
+    val portion: String = "",
+    val calories: Int,
+    val protein: Double,
+    val carbs: Double,
+    val fat: Double
+)
+
+data class NutritionSnapshot(
+    val profile: NutritionProfile = NutritionProfile(),
+    val entries: List<NutritionEntry> = emptyList()
+)
+
+data class NutritionTargets(
+    val calories: Int,
+    val protein: Int,
+    val carbs: Int,
+    val fat: Int,
+    val estimated: Boolean
+)
+
+object NutritionCalculator {
+    fun targets(profile: NutritionProfile): NutritionTargets? {
+        val validProfile = profile.sex in listOf("Мужской", "Женский") &&
+            profile.age in 14..100 && profile.heightCm in 100.0..230.0 &&
+            profile.weightKg in 30.0..300.0 && profile.activityFactor in 1.2..1.9
+        val estimatedCalories = if (validProfile) {
+            val bmr = if (profile.sex == "Мужской") {
+                10.0 * profile.weightKg + 6.25 * profile.heightCm - 5.0 * profile.age + 5.0
+            } else {
+                10.0 * profile.weightKg + 6.25 * profile.heightCm - 5.0 * profile.age - 161.0
+            }
+            val maintenance = bmr * profile.activityFactor
+            when (profile.goal) {
+                "Снижение" -> (maintenance * 0.90).roundToInt()
+                "Набор" -> (maintenance * 1.10).roundToInt()
+                else -> maintenance.roundToInt()
+            }
+        } else 0
+        val calories = profile.calorieTarget.takeIf { it > 0 } ?: estimatedCalories
+        if (calories <= 0) return null
+        val protein = profile.proteinTarget.takeIf { it > 0 }
+            ?: if (profile.weightKg > 0) (profile.weightKg * 1.6).roundToInt() else 0
+        val fat = profile.fatTarget.takeIf { it > 0 }
+            ?: if (profile.weightKg > 0) (profile.weightKg * 0.8).roundToInt() else 0
+        val carbs = profile.carbsTarget.takeIf { it > 0 }
+            ?: if (protein > 0 && fat > 0) max(0, ((calories - protein * 4 - fat * 9) / 4.0).roundToInt()) else 0
+        return NutritionTargets(
+            calories = calories,
+            protein = protein,
+            carbs = carbs,
+            fat = fat,
+            estimated = profile.calorieTarget <= 0 && estimatedCalories > 0
+        )
+    }
+
+    fun caloriesFromMacros(protein: Double, carbs: Double, fat: Double): Int =
+        (protein.coerceAtLeast(0.0) * 4.0 + carbs.coerceAtLeast(0.0) * 4.0 + fat.coerceAtLeast(0.0) * 9.0).roundToInt()
+}
+
+object NutritionStore {
+    private const val PREFS = "vital_nutrition"
+    private const val KEY = "nutrition_v1"
+
+    fun loadResult(context: Context): Result<NutritionSnapshot> = runCatching {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY)) return@runCatching NutritionSnapshot()
+        val encrypted = prefs.getString(KEY, null)
+            ?: throw IllegalStateException("Локальный архив питания повреждён: зашифрованные данные отсутствуют.")
+        val raw = AiProvider.decryptLocalResult(encrypted).getOrElse {
+            throw IllegalStateException("Не удалось расшифровать архив питания. Данные не изменены; не очищай данные приложения.", it)
+        }
+        val root = JSONObject(raw)
+        val p = root.optJSONObject("profile") ?: JSONObject()
+        val profile = NutritionProfile(
+            sex = p.optString("sex"),
+            age = p.optInt("age"),
+            heightCm = p.optDouble("height_cm"),
+            weightKg = p.optDouble("weight_kg"),
+            activityFactor = p.optDouble("activity_factor", 1.2),
+            goal = p.optString("goal", "Поддержание"),
+            calorieTarget = p.optInt("calorie_target"),
+            proteinTarget = p.optInt("protein_target"),
+            carbsTarget = p.optInt("carbs_target"),
+            fatTarget = p.optInt("fat_target")
+        )
+        val array = root.optJSONArray("entries") ?: JSONArray()
+        val entries = (0 until array.length()).map { index ->
+            val item = array.optJSONObject(index)
+                ?: throw IllegalStateException("Запись питания №${index + 1} имеет неверный формат.")
+            val name = item.optString("name").trim()
+            require(name.isNotBlank()) { "В записи питания №${index + 1} отсутствует название." }
+            NutritionEntry(
+                id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                date = item.optString("date"),
+                meal = item.optString("meal", "Перекус"),
+                name = name,
+                portion = item.optString("portion"),
+                calories = item.optInt("calories"),
+                protein = item.optDouble("protein"),
+                carbs = item.optDouble("carbs"),
+                fat = item.optDouble("fat")
+            )
+        }
+        NutritionSnapshot(profile, entries.sortedByDescending { it.date })
+    }
+
+    fun save(context: Context, snapshot: NutritionSnapshot): Result<Unit> = runCatching {
+        require(snapshot.entries.size <= 20000) { "В дневнике слишком много записей." }
+        val profile = snapshot.profile
+        val p = JSONObject()
+            .put("sex", profile.sex).put("age", profile.age)
+            .put("height_cm", profile.heightCm).put("weight_kg", profile.weightKg)
+            .put("activity_factor", profile.activityFactor).put("goal", profile.goal)
+            .put("calorie_target", profile.calorieTarget).put("protein_target", profile.proteinTarget)
+            .put("carbs_target", profile.carbsTarget).put("fat_target", profile.fatTarget)
+        val entries = JSONArray()
+        snapshot.entries.forEach { entry ->
+            entries.put(JSONObject()
+                .put("id", entry.id).put("date", entry.date).put("meal", entry.meal)
+                .put("name", entry.name).put("portion", entry.portion)
+                .put("calories", entry.calories).put("protein", entry.protein)
+                .put("carbs", entry.carbs).put("fat", entry.fat))
+        }
+        val encrypted = AiProvider.encryptLocalResult(JSONObject()
+            .put("schema_version", 1).put("profile", p).put("entries", entries).toString())
+            .getOrThrow()
+        val ok = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, encrypted).commit()
+        check(ok) { "Android не подтвердил сохранение дневника питания." }
+    }
+
+    fun deleteEntry(context: Context, snapshot: NutritionSnapshot, id: String): Result<NutritionSnapshot> {
+        val updated = snapshot.copy(entries = snapshot.entries.filterNot { it.id == id })
+        return save(context, updated).map { updated }
+    }
+}
+
+private val nutritionMeals = listOf("Завтрак", "Обед", "Ужин", "Перекус")
+
+@Composable
+fun NutritionScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val initial = remember { NutritionStore.loadResult(context) }
+    var snapshot by remember { mutableStateOf(initial.getOrDefault(NutritionSnapshot())) }
+    var storageError by remember { mutableStateOf(initial.exceptionOrNull()?.message.orEmpty()) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var showGoals by remember { mutableStateOf(false) }
+    var showFood by remember { mutableStateOf(false) }
+    var activeMeal by remember { mutableStateOf("Завтрак") }
+    val dayEntries = snapshot.entries.filter { it.date == selectedDate.toString() }
+    val totalCalories = dayEntries.sumOf { it.calories }
+    val totalProtein = dayEntries.sumOf { it.protein }
+    val totalCarbs = dayEntries.sumOf { it.carbs }
+    val totalFat = dayEntries.sumOf { it.fat }
+    val targets = NutritionCalculator.targets(snapshot.profile)
+
+    fun persist(updated: NutritionSnapshot) {
+        NutritionStore.save(context, updated)
+            .onSuccess { snapshot = updated; storageError = "" }
+            .onFailure { storageError = it.message ?: "Не удалось сохранить дневник питания." }
+    }
+
+    LazyColumn(
+        modifier.fillMaxSize().background(VitalColors.background).padding(horizontal = 19.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp),
+        contentPadding = PaddingValues(top = 22.dp, bottom = 34.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("VITAL / NUTRITION", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                    Text("Питание", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
+                    Text("Калории и макронутриенты без лишней сложности.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("ЦЕЛИ", Modifier.clip(RoundedCornerShape(13.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(13.dp)).clickable { showGoals = true }.padding(horizontal = 13.dp, vertical = 10.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        if (storageError.isNotBlank()) item {
+            Text("Архив питания недоступен. Данные не считаются пустыми; сохранение заблокировано до устранения ошибки. $storageError",
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .35f), RoundedCornerShape(14.dp)).padding(13.dp),
+                color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("‹", Modifier.clickable { selectedDate = selectedDate.minusDays(1) }.padding(horizontal = 8.dp), color = VitalColors.mint, fontSize = 25.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (selectedDate == LocalDate.now()) "СЕГОДНЯ" else selectedDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("ru")).replaceFirstChar { it.uppercase() },
+                        color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                    Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale("ru"))), color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                }
+                Text("›", Modifier.clickable { if (selectedDate < LocalDate.now()) selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp), color = if (selectedDate < LocalDate.now()) VitalColors.mint else VitalColors.textMuted, fontSize = 25.sp)
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(23.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("КАЛОРИИ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = .9.sp)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(totalCalories.toString(), color = VitalColors.textPrimary, fontSize = 39.sp, fontWeight = FontWeight.SemiBold, lineHeight = 43.sp)
+                            Text(" ккал", Modifier.padding(bottom = 5.dp), color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (targets == null) "ЦЕЛЬ НЕ ЗАДАНА" else "ОСТАЛОСЬ", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
+                        Text(if (targets == null) "—" else "${(targets.calories - totalCalories).coerceAtLeast(0)} ккал", color = VitalColors.mint, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                NutritionBar(totalCalories.toDouble(), targets?.calories?.toDouble() ?: 0.0, VitalColors.mint)
+                if (targets == null) {
+                    Text("Настрой цель вручную или рассчитай ориентир по своим параметрам.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Настроить КБЖУ  →", Modifier.clickable { showGoals = true }.padding(vertical = 3.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Text("Цель: ${targets.calories} ккал" + if (targets.estimated) " · ориентировочная оценка" else " · задано тобой",
+                        color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionHeading("КБЖУ")
+                MacroLine("Белки", totalProtein, targets?.protein, "г", VitalColors.blue)
+                MacroLine("Жиры", totalFat, targets?.fat, "г", VitalColors.terracotta)
+                MacroLine("Углеводы", totalCarbs, targets?.carbs, "г", VitalColors.success)
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ДНЕВНИК", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                    Text("Приёмы пищи", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
+                }
+                Text("${dayEntries.size} поз.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(nutritionMeals, key = { it }) { meal ->
+            val mealEntries = dayEntries.filter { it.meal == meal }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(meal, Modifier.weight(1f), color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    Text("${mealEntries.sumOf { it.calories }} ккал", color = VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    Text("＋", Modifier.clip(CircleShape).clickable { activeMeal = meal; showFood = true }.padding(start = 11.dp, end = 5.dp), color = VitalColors.mint, fontSize = 22.sp)
+                }
+                if (mealEntries.isEmpty()) {
+                    Text("Добавь продукты или блюдо", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    mealEntries.forEach { entry ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(entry.name, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(listOf(entry.portion, "Б ${fmtMacro(entry.protein)} · Ж ${fmtMacro(entry.fat)} · У ${fmtMacro(entry.carbs)}").filter { it.isNotBlank() }.joinToString(" · "),
+                                    color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("${entry.calories}", color = VitalColors.textSecondary, style = MaterialTheme.typography.labelLarge)
+                            Text("×", Modifier.clickable {
+                                NutritionStore.deleteEntry(context, snapshot, entry.id)
+                                    .onSuccess { snapshot = it; storageError = "" }
+                                    .onFailure { storageError = it.message ?: "Не удалось удалить продукт." }
+                            }.padding(start = 10.dp), color = VitalColors.textMuted, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text("Пищевая ценность вводится тобой вручную. VITAL не подставляет вымышленные значения и не отправляет дневник в AI автоматически.",
+                color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    if (showGoals) {
+        NutritionGoalsDialog(snapshot.profile, onDismiss = { showGoals = false }) { profile ->
+            persist(snapshot.copy(profile = profile))
+            showGoals = false
+        }
+    }
+    if (showFood) {
+        NutritionFoodDialog(activeMeal, selectedDate.toString(), onDismiss = { showFood = false }) { entry ->
+            persist(snapshot.copy(entries = listOf(entry) + snapshot.entries))
+            showFood = false
+        }
+    }
+}
+
+@Composable
+private fun NutritionBar(value: Double, target: Double, tint: Color) {
+    val fraction = if (target > 0) (value / target).coerceIn(0.0, 1.0).toFloat() else 0f
+    Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(VitalColors.surfaceSoft)) {
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(tint))
+    }
+}
+
+@Composable
+private fun MacroLine(label: String, value: Double, target: Int?, unit: String, tint: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+                Spacer(Modifier.width(8.dp))
+                Text(label, color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.weight(1f))
+                Text("${fmtMacro(value)} / ${target?.toString() ?: "—"} $unit", color = VitalColors.textPrimary, style = MaterialTheme.typography.labelLarge)
+            }
+            NutritionBar(value, target?.toDouble() ?: 0.0, tint)
+        }
+    }
+}
+
+private fun fmtMacro(value: Double): String =
+    if (value % 1.0 == 0.0) value.roundToInt().toString() else "%.1f".format(java.util.Locale.US, value)
+
+@Composable
+private fun NutritionFoodDialog(meal: String, date: String, onDismiss: () -> Unit, onSave: (NutritionEntry) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var portion by remember { mutableStateOf("") }
+    var calories by remember { mutableStateOf("") }
+    var protein by remember { mutableStateOf("") }
+    var carbs by remember { mutableStateOf("") }
+    var fat by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VitalColors.surface,
+        title = { Text("Добавить в «$meal»", color = VitalColors.textPrimary) },
+        text = {
+            Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Продукт или блюдо") }, singleLine = true)
+                OutlinedTextField(portion, { portion = it }, label = { Text("Порция, например 150 г") }, singleLine = true)
+                OutlinedTextField(calories, { calories = it }, label = { Text("Калории, ккал (можно пусто)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(carbs, { carbs = it }, Modifier.weight(1f), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                }
+                Text("Если калории не указать, VITAL рассчитает их по формуле 4/4/9 из введённых БЖУ.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val p = protein.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                val c = carbs.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                val f = fat.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                val explicitCalories = calories.trim().toIntOrNull()
+                val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
+                if (name.isBlank()) error = "Укажи название продукта или блюда."
+                else if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
+                else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
+                else onSave(NutritionEntry(date = date, meal = meal, name = name.trim(), portion = portion.trim(), calories = kcal, protein = p, carbs = c, fat = f))
+            }) { Text("Добавить", color = VitalColors.mint) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) } }
+    )
+}
+
+@Composable
+private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Unit, onSave: (NutritionProfile) -> Unit) {
+    var sex by remember { mutableStateOf(profile.sex) }
+    var age by remember { mutableStateOf(if (profile.age > 0) profile.age.toString() else "") }
+    var height by remember { mutableStateOf(if (profile.heightCm > 0) fmtMacro(profile.heightCm) else "") }
+    var weight by remember { mutableStateOf(if (profile.weightKg > 0) fmtMacro(profile.weightKg) else "") }
+    var activity by remember { mutableStateOf(profile.activityFactor) }
+    var goal by remember { mutableStateOf(profile.goal) }
+    var calories by remember { mutableStateOf(if (profile.calorieTarget > 0) profile.calorieTarget.toString() else "") }
+    var protein by remember { mutableStateOf(if (profile.proteinTarget > 0) profile.proteinTarget.toString() else "") }
+    var fat by remember { mutableStateOf(if (profile.fatTarget > 0) profile.fatTarget.toString() else "") }
+    var carbs by remember { mutableStateOf(if (profile.carbsTarget > 0) profile.carbsTarget.toString() else "") }
+    var error by remember { mutableStateOf("") }
+    val activityOptions = listOf(1.2 to "Минимальная", 1.375 to "Низкая", 1.55 to "Средняя", 1.725 to "Высокая", 1.9 to "Очень высокая")
+    val estimateProfile = NutritionProfile(sex, age.toIntOrNull() ?: 0, height.toDoubleOrNull() ?: 0.0, weight.toDoubleOrNull() ?: 0.0, activity, goal)
+    val estimate = NutritionCalculator.targets(estimateProfile)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VitalColors.surface,
+        title = { Text("Цели КБЖУ", color = VitalColors.textPrimary) },
+        text = {
+            Column(Modifier.heightIn(max = 570.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("ПАРАМЕТРЫ ДЛЯ ОЦЕНКИ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                Text("Пол", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Мужской", "Женский").forEach { option ->
+                        Text(option, Modifier.clip(RoundedCornerShape(12.dp)).background(if (sex == option) VitalColors.mint else VitalColors.surfaceSoft).clickable { sex = option }.padding(horizontal = 12.dp, vertical = 9.dp),
+                            color = if (sex == option) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(age, { age = it }, Modifier.weight(1f), label = { Text("Возраст") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(height, { height = it }, Modifier.weight(1f), label = { Text("Рост, см") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(weight, { weight = it }, Modifier.weight(1f), label = { Text("Вес, кг") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                }
+                Text("Активность", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    activityOptions.forEach { (factor, label) ->
+                        Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (activity == factor) VitalColors.surfaceSoft else Color.Transparent).clickable { activity = factor }.padding(9.dp),
+                            color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("Цель", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Снижение", "Поддержание", "Набор").forEach { option ->
+                        Text(option, Modifier.clip(RoundedCornerShape(11.dp)).background(if (goal == option) VitalColors.mint else VitalColors.surfaceSoft).clickable { goal = option }.padding(horizontal = 9.dp, vertical = 9.dp),
+                            color = if (goal == option) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (estimate != null) {
+                    Text("Ориентировочная цель по введённым параметрам: ${estimate.calories} ккал. Это расчётная оценка, а не медицинское назначение.", color = VitalColors.success, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("Заполни пол, возраст, рост и вес, чтобы получить ориентировочную оценку. Можно задать цели вручную ниже.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("СВОИ ЦЕЛИ (НЕОБЯЗАТЕЛЬНО)", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Калории в день · пусто = авто") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(fat, { fat = it }, Modifier.weight(1f), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(carbs, { carbs = it }, Modifier.weight(1f), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                }
+                Text("Пустые поля КБЖУ рассчитываются ориентировочно. Ноль означает «рассчитать автоматически».", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val ageValue = age.toIntOrNull() ?: 0
+                val heightValue = height.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                val weightValue = weight.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                val calorieValue = calories.toIntOrNull() ?: 0
+                val p = protein.toIntOrNull() ?: 0
+                val c = carbs.toIntOrNull() ?: 0
+                val f = fat.toIntOrNull() ?: 0
+                if (listOf(calorieValue, p, c, f).any { it < 0 }) error = "Цели не могут быть отрицательными."
+                else if (age.isNotBlank() && ageValue !in 14..100) error = "Проверь возраст (14–100)."
+                else if (height.isNotBlank() && heightValue !in 100.0..230.0) error = "Проверь рост (100–230 см)."
+                else if (weight.isNotBlank() && weightValue !in 30.0..300.0) error = "Проверь вес (30–300 кг)."
+                else onSave(NutritionProfile(sex, ageValue, heightValue, weightValue, activity, goal, calorieValue, p, c, f))
+            }) { Text("Сохранить цели", color = VitalColors.mint) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) } }
+    )
+}
