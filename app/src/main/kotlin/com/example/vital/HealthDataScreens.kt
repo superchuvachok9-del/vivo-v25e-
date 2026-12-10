@@ -365,8 +365,8 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("VITAL / YOUR LIBRARY", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                Text("Данные", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
-                Text("Твоя личная библиотека. Всё под твоим контролем.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text("Библиотека", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
+                Text("Анализы, препараты, измерения и заметки — в одном архиве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
