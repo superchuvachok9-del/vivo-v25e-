@@ -166,6 +166,19 @@ object NutritionStore {
         }
         require(snapshot.entries.size <= 20000) { "В дневнике слишком много записей." }
         val profile = snapshot.profile
+        require(profile.sex.isBlank() || profile.sex in listOf("Мужской", "Женский")) { "В профиле указан неизвестный вариант пола." }
+        require(profile.age in 0..100) { "Возраст в профиле вне допустимого диапазона." }
+        require(profile.heightCm == 0.0 || profile.heightCm in 100.0..230.0) { "Рост в профиле вне допустимого диапазона." }
+        require(profile.weightKg == 0.0 || profile.weightKg in 30.0..300.0) { "Вес в профиле вне допустимого диапазона." }
+        require(profile.activityFactor in listOf(1.2, 1.375, 1.55, 1.725, 1.9)) { "Неизвестный уровень активности." }
+        require(profile.goal in listOf("Снижение", "Поддержание", "Набор")) { "Неизвестная цель питания." }
+        require(listOf(profile.calorieTarget, profile.proteinTarget, profile.carbsTarget, profile.fatTarget).all { it >= 0 }) { "Цели КБЖУ не могут быть отрицательными." }
+        snapshot.entries.forEach { entry ->
+            require(entry.name.isNotBlank()) { "В дневнике есть запись без названия." }
+            require(runCatching { LocalDate.parse(entry.date) }.isSuccess) { "В дневнике есть запись с неверной датой." }
+            require(entry.meal in nutritionMeals) { "В дневнике есть неизвестный приём пищи." }
+            require(entry.calories >= 0 && listOf(entry.protein, entry.carbs, entry.fat).all { it.isFinite() && it >= 0 }) { "В дневнике есть некорректные значения КБЖУ." }
+        }
         val p = JSONObject()
             .put("sex", profile.sex).put("age", profile.age)
             .put("height_cm", profile.heightCm).put("weight_kg", profile.weightKg)
@@ -318,8 +331,9 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(if (targets == null) "ЦЕЛЬ НЕ ЗАДАНА" else "ОСТАЛОСЬ", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
-                        Text(if (targets == null) "—" else "${(targets.calories - totalCalories).coerceAtLeast(0)} ккал", color = VitalColors.mint, style = MaterialTheme.typography.titleLarge)
+                        val difference = (targets?.calories ?: 0) - totalCalories
+                        Text(if (targets == null) "ЦЕЛЬ НЕ ЗАДАНА" else if (difference >= 0) "ОСТАЛОСЬ" else "СВЕРХ ЦЕЛИ", color = VitalColors.textMuted, style = MaterialTheme.typography.labelMedium)
+                        Text(if (targets == null) "—" else "${kotlin.math.abs(difference)} ккал", color = if (difference < 0) VitalColors.terracotta else VitalColors.mint, style = MaterialTheme.typography.titleLarge)
                     }
                 }
                 NutritionBar(totalCalories.toDouble(), targets?.calories?.toDouble() ?: 0.0, VitalColors.mint)
