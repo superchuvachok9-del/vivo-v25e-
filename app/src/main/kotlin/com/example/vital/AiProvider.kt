@@ -689,6 +689,7 @@ object AiProvider {
                                 }
                             }
                         }
+                        null -> ""
                         else -> ""
                     }.trim()
                     val reason = choice.optString("finish_reason").takeIf { it != "null" }.orEmpty()
