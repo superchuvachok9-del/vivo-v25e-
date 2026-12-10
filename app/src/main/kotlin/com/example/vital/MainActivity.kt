@@ -59,15 +59,15 @@ private fun VitalApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 1 }, { category -> requestedCategory = category; selectedTab = 3 }, { selectedTab = 4 })
-            1 -> AiScreen(Modifier.padding(padding), question, { question = it })
-            2 -> HealthScreen(Modifier.padding(padding), { selectedTab = 3 })
-            3 -> DataScreen(Modifier.padding(padding), requestedCategory) { requestedCategory = null }
+            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 2 }, { category -> requestedCategory = category; selectedTab = 3 }, { selectedTab = 4 })
+            1 -> NutritionScreen(Modifier.padding(padding))
+            2 -> AiScreen(Modifier.padding(padding), question, { question = it })
+            3 -> HealthHubScreen(Modifier.padding(padding), requestedCategory) { requestedCategory = null }
             else -> ProfileScreen(Modifier.padding(padding))
         }
     }
 }
 
 private object VitalTabs {
-    val items = listOf("Главная", "AI", "Здоровье", "Данные", "Профиль")
+    val items = listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")
 }
