@@ -358,24 +358,21 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(VitalColors.surface)
-                    .border(1.dp, VitalColors.border, RoundedCornerShape(24.dp)).padding(17.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
+                    .background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(21.dp))
+                    .clickable { chosen = ""; editingRecord = null; showAdd = true }
+                    .padding(horizontal = 17.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ЛИЧНЫЙ АРХИВ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Сохраняй важное", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
-                    Text("Результаты, назначения, показатели и заметки. Импорт PDF и фотографий пока не подключён.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(VitalColors.surfaceSoft), contentAlignment = Alignment.Center) {
+                    Text("＋", color = VitalColors.mint, fontSize = 29.sp, fontWeight = FontWeight.Light)
                 }
-                Box(Modifier.size(55.dp).clip(RoundedCornerShape(18.dp)).background(VitalColors.surfaceSoft), contentAlignment = Alignment.Center) {
-                    VitalTabIcon(3, true)
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Добавить запись", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    Text("Анализ, препарат, измерение или заметка", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LibraryTile(Modifier.weight(1f), "＋", "Добавить вручную", "Запись или показатель", VitalColors.mint) { showAdd = true }
-                LibraryTile(Modifier.weight(1f), "✎", "Другая запись", "Свободная заметка", VitalColors.blue) { chosen = "Другое"; showAdd = true }
+                Text("›", color = VitalColors.mint, fontSize = 25.sp)
             }
         }
         item {
@@ -447,115 +444,156 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("БЫСТРЫЕ ТИПЫ ЗАПИСЕЙ", color = VitalColors.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-                LibraryTypeRow("Лабораторный результат", "Значение, единица, дата и референс", VitalColors.blue) { chosen = "Лабораторный результат"; showAdd = true }
-                LibraryTypeRow("Препарат или добавка", "Название, дозировка и схема приёма", VitalColors.terracotta) { chosen = "Препарат или добавка"; showAdd = true }
-                LibraryTypeRow("Измерение", "Например, вес или давление", VitalColors.turquoise) { chosen = "Измерение"; showAdd = true }
-                LibraryTypeRow("Самочувствие", "Симптомы и личные наблюдения", VitalColors.violet) { chosen = "Самочувствие"; showAdd = true }
-            }
-        }
-        item {
             Text("Файлы и записи хранятся отдельно от AI. Ты сам решаешь, какие из них разрешить использовать в ответах.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
         }
     }
     if (showAdd) {
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            containerColor = VitalColors.surface,
-            title = { Text(if (editingRecord == null) "Добавить запись" else "Изменить запись", color = VitalColors.textPrimary) },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ТИП ЗАПИСИ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое").forEach { type ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen == type) VitalColors.surfaceSoft else Color.Transparent).clickable { chosen = type }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (chosen == type) "●" else "○", color = VitalColors.mint)
-                            Spacer(Modifier.width(8.dp))
-                            Text(type, color = VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showAdd = false; editingRecord = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth(.96f).heightIn(max = 760.dp),
+                shape = RoundedCornerShape(27.dp),
+                color = VitalColors.surface,
+                tonalElevation = 4.dp
+            ) {
+                Column(Modifier.fillMaxWidth().padding(19.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (editingRecord == null) "Новая запись" else "Изменить запись", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
+                            Text("Сохраняется только в твоём личном архиве", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("✕", Modifier.clickable { showAdd = false; editingRecord = null }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
+                    }
+                    Spacer(Modifier.height(15.dp))
+                    Column(
+                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("ЧТО ДОБАВЛЯЕМ?", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = .8.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            items(listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое")) { type ->
+                                val short = when (type) {
+                                    "Лабораторный результат" -> "Анализ"
+                                    "Препарат или добавка" -> "Препарат"
+                                    else -> type
+                                }
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(18.dp))
+                                        .background(if (chosen == type) VitalColors.mint else VitalColors.surfaceSoft)
+                                        .clickable { chosen = type }.padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Text(short, color = if (chosen == type) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        if (chosen.isBlank()) {
+                            Text("Выбери тип — покажу только нужные поля.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            val titleLabel = when (chosen) {
+                                "Лабораторный результат" -> "Название анализа или показателя"
+                                "Препарат или добавка" -> "Название препарата"
+                                "Измерение" -> "Что измеряем"
+                                "Самочувствие" -> "Что ты ощущаешь"
+                                "Питание" -> "Продукт или приём пищи"
+                                else -> "Название записи"
+                            }
+                            OutlinedTextField(
+                                value = recordTitle, onValueChange = { recordTitle = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text(titleLabel) }, shape = RoundedCornerShape(14.dp)
+                            )
+                            if (chosen in listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Питание")) {
+                                OutlinedTextField(
+                                    value = recordValue, onValueChange = { recordValue = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text(when (chosen) {
+                                        "Препарат или добавка" -> "Дозировка (например, 500 мг)"
+                                        "Лабораторный результат" -> "Результат"
+                                        "Измерение" -> "Значение"
+                                        else -> "Количество"
+                                    }) }, shape = RoundedCornerShape(14.dp)
+                                )
+                                OutlinedTextField(
+                                    value = recordUnit, onValueChange = { recordUnit = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text(when (chosen) {
+                                        "Препарат или добавка" -> "Форма / единица (таблетки, мл)"
+                                        "Лабораторный результат", "Измерение" -> "Единица измерения"
+                                        else -> "Единица / порция"
+                                    }) }, shape = RoundedCornerShape(14.dp)
+                                )
+                            }
+                            OutlinedTextField(
+                                value = recordDate, onValueChange = { recordDate = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("Дата · ГГГГ-ММ-ДД") }, shape = RoundedCornerShape(14.dp)
+                            )
+                            val notesLabel = when (chosen) {
+                                "Лабораторный результат" -> "Лаборатория, референсы, комментарий"
+                                "Препарат или добавка" -> "Схема приёма, назначение, дата окончания"
+                                "Измерение" -> "Условия измерения и комментарии"
+                                "Самочувствие" -> "Описание, интенсивность, продолжительность"
+                                "Питание" -> "Состав, время и комментарии"
+                                else -> "Заметка и источник"
+                            }
+                            OutlinedTextField(
+                                value = recordNotes, onValueChange = { recordNotes = it },
+                                modifier = Modifier.fillMaxWidth(), label = { Text(notesLabel) },
+                                minLines = 3, shape = RoundedCornerShape(14.dp)
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Checkbox(checked = recordVerified, onCheckedChange = { recordVerified = it })
+                                Text("Я проверил, что запись верна", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (recordDate.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isFailure) {
+                                Text("Проверь дату: нужен формат ГГГГ-ММ-ДД.", color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("AI не получает эти данные автоматически. Ты отдельно управляешь доступом.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    val titleLabel = when (chosen) {
-                        "Лабораторный результат" -> "Название анализа / показатель"
-                        "Препарат или добавка" -> "Название препарата"
-                        "Измерение" -> "Что измеряем (например, вес)"
-                        "Самочувствие", "Заметка о самочувствии" -> "Симптом или состояние"
-                        "Питание" -> "Продукт / приём пищи"
-                        else -> "Название записи"
-                    }
-                    val valueLabel = when (chosen) {
-                        "Препарат или добавка" -> "Дозировка"
-                        "Самочувствие", "Заметка о самочувствии" -> "Интенсивность (например, 4)"
-                        "Питание" -> "Количество"
-                        else -> "Значение"
-                    }
-                    val notesLabel = when (chosen) {
-                        "Лабораторный результат" -> "Лаборатория, референсный диапазон, комментарий"
-                        "Препарат или добавка" -> "Схема приёма, назначение, дата окончания"
-                        "Измерение" -> "Условия измерения (время, обстоятельства)"
-                        "Самочувствие", "Заметка о самочувствии" -> "Продолжительность, обстоятельства, ощущения"
-                        "Питание" -> "Состав, время приёма пищи"
-                        else -> "Заметки и источник"
-                    }
-                    OutlinedTextField(value = recordTitle, onValueChange = { recordTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(titleLabel) })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = recordValue, onValueChange = { recordValue = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(valueLabel) })
-                        OutlinedTextField(value = recordUnit, onValueChange = { recordUnit = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(if (chosen == "Препарат или добавка") "Ед. / форма" else "Единица") })
-                    }
-                    OutlinedTextField(value = recordDate, onValueChange = { recordDate = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Дата (ГГГГ-ММ-ДД)") })
-                    OutlinedTextField(value = recordNotes, onValueChange = { recordNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text(notesLabel) }, minLines = 2)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(checked = recordVerified, onCheckedChange = { recordVerified = it })
-                        Text("Я проверил данные — они верны", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (recordDate.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isFailure) {
-                        Text("Укажи существующую дату в формате ГГГГ-ММ-ДД.", color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("Запись хранится локально в зашифрованном виде. В AI она попадёт только после отдельного разрешения и только если отмечена как проверенная.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val validDate = runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess
-                    if (chosen.isNotBlank() && recordTitle.isNotBlank() && validDate) {
-                        val updatedRecord = editingRecord?.copy(
-                            category = chosen,
-                            title = recordTitle.trim(),
-                            value = recordValue.trim(),
-                            unit = recordUnit.trim(),
-                            date = recordDate.trim(),
-                            notes = recordNotes.trim(),
-                            verified = recordVerified
-                        ) ?: HealthRecord(
-                            category = chosen,
-                            title = recordTitle.trim(),
-                            value = recordValue.trim(),
-                            unit = recordUnit.trim(),
-                            date = recordDate.trim(),
-                            notes = recordNotes.trim(),
-                            verified = recordVerified
-                        )
-                        val saveResult = editingRecord?.let {
-                            AiToolEngine.updateRecord(context, it.id, updatedRecord).map { Unit }
-                        } ?: AiToolEngine.saveRecord(context, updatedRecord).map { Unit }
-                        saveResult
-                            .onSuccess {
-                                HealthMemoryStore.loadResult(context)
-                                    .onSuccess {
-                                        records = it
-                                        storageError = ""
-                                        editingRecord = null
-                                        chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
-                                        recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
-                                        showAdd = false
-                                    }
-                                    .onFailure { storageError = it.message ?: "Не удалось проверить сохранённый архив." }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
+                            recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
+                        }) { Text("Отмена", color = VitalColors.textSecondary) }
+                        TextButton(
+                            enabled = chosen.isNotBlank() && recordTitle.isNotBlank() &&
+                                runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess && storageError.isBlank(),
+                            onClick = {
+                                val validDate = runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess
+                                if (chosen.isNotBlank() && recordTitle.isNotBlank() && validDate) {
+                                    val updatedRecord = editingRecord?.copy(
+                                        category = chosen, title = recordTitle.trim(), value = recordValue.trim(),
+                                        unit = recordUnit.trim(), date = recordDate.trim(), notes = recordNotes.trim(),
+                                        verified = recordVerified
+                                    ) ?: HealthRecord(
+                                        category = chosen, title = recordTitle.trim(), value = recordValue.trim(),
+                                        unit = recordUnit.trim(), date = recordDate.trim(), notes = recordNotes.trim(),
+                                        verified = recordVerified
+                                    )
+                                    val saveResult = editingRecord?.let {
+                                        AiToolEngine.updateRecord(context, it.id, updatedRecord).map { Unit }
+                                    } ?: AiToolEngine.saveRecord(context, updatedRecord).map { Unit }
+                                    saveResult.onSuccess {
+                                        HealthMemoryStore.loadResult(context)
+                                            .onSuccess {
+                                                records = it; storageError = ""; editingRecord = null
+                                                chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
+                                                recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
+                                                showAdd = false
+                                            }
+                                            .onFailure { storageError = it.message ?: "Не удалось проверить сохранённый архив." }
+                                    }.onFailure { storageError = it.message ?: "Не удалось сохранить запись." }
+                                }
                             }
-                            .onFailure { storageError = it.message ?: "Не удалось сохранить запись." }
+                        ) { Text("Сохранить", color = VitalColors.mint) }
                     }
-                }, enabled = chosen.isNotBlank() && recordTitle.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess && storageError.isBlank()) { Text("Сохранить", color = VitalColors.mint) }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""; recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false }) { Text("Отмена", color = VitalColors.textSecondary) } }
-        )
+                }
+            }
+        }
     }
 
     recordPendingDelete?.let { record ->
