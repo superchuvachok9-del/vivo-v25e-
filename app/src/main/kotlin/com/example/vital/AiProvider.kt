@@ -12,6 +12,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -34,7 +36,12 @@ data class AiConnectionProfile(
 
 
 
-data class AiChatMessage(val role: String, val content: String)
+data class AiChatMessage(
+    val role: String,
+    val content: String,
+    val id: String = UUID.randomUUID().toString(),
+    val timestampMillis: Long = System.currentTimeMillis()
+)
 
 data class AiUsageStats(
     val promptTokens: Long = 0,
@@ -336,7 +343,14 @@ object AiProvider {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val role = item.optString("role")
                 val content = item.optString("content")
-                if ((role == "user" || role == "assistant") && content.isNotBlank()) AiChatMessage(role, content) else null
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                    AiChatMessage(
+                        role = role,
+                        content = content,
+                        id = item.optString("id").takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
+                        timestampMillis = item.optLong("timestamp_ms", System.currentTimeMillis())
+                    )
+                } else null
             }.takeLast(300)
         }.getOrDefault(emptyList())
     }
@@ -345,13 +359,23 @@ object AiProvider {
         val array = JSONArray()
         messages.takeLast(300).forEach { message ->
             if (message.role == "user" || message.role == "assistant") {
-                array.put(JSONObject().put("role", message.role).put("content", message.content))
+                array.put(JSONObject()
+                    .put("role", message.role)
+                    .put("content", message.content)
+                    .put("id", message.id)
+                    .put("timestamp_ms", message.timestampMillis))
             }
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("conversation_v1", encrypt(array.toString())).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("conversation_v1", encrypt(array.toString())).apply()
     }
     fun clearConversation(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("conversation_v1").apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("conversation_v1")
+            .remove("conversation_summary_v1")
+            .remove("conversation_summarized_count_v1")
+            .remove("conversation_summary_through_id_v1")
+            .apply()
     }
 
     // Consent is scoped to the provider. Approval for one service must not
@@ -368,6 +392,31 @@ object AiProvider {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("external_ai_consent_v2_$providerId", allowed).apply()
     }
+
+    private fun toolCapabilityKey(settings: AiProviderSettings): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(settings.model.trim().toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "tool_support_v1_${settings.providerId}_$digest"
+    }
+
+    private fun toolCallingKnownUnsupported(context: Context, settings: AiProviderSettings): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(toolCapabilityKey(settings), null) == "unsupported"
+
+    private fun markToolCallingSupported(context: Context, settings: AiProviderSettings) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(toolCapabilityKey(settings), "supported").apply()
+    }
+
+    private fun markToolCallingUnsupported(context: Context, settings: AiProviderSettings) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(toolCapabilityKey(settings), "unsupported").apply()
+    }
+
+    fun toolCallingStatus(context: Context, settings: AiProviderSettings): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(toolCapabilityKey(settings), null) ?: "unknown"
 
     fun isConfigured(context: Context): Boolean {
         val s = load(context)
@@ -552,7 +601,9 @@ object AiProvider {
                 // OpenAI Chat Completions protocol. OpenCode Zen is excluded until
                 // its model-specific tool protocol is verified.
                 val allowedModelActions = AiToolEngine.requestedModelActions(latestQuestion)
-                var toolsEnabled = settings.providerId != "opencode" && allowedModelActions.isNotEmpty()
+                var toolsEnabled = settings.providerId != "opencode" &&
+                    allowedModelActions.isNotEmpty() &&
+                    !toolCallingKnownUnsupported(context, settings)
                 var pendingAction: VitalPendingAction? = null
                 val observedRecordIds = HashSet<String>()
                 val plannedReadSteps = ArrayList<VitalPlanStep>()
@@ -604,6 +655,7 @@ object AiProvider {
                             break
                         }
                         if (!toolsRejected) throw failure
+                        markToolCallingUnsupported(context, settings)
                         // Retry exactly once without optional tool fields. This keeps
                         // ordinary chat working on compatible-but-limited endpoints.
                         toolsEnabled = false
@@ -624,6 +676,7 @@ object AiProvider {
                         )
                     val message = choice.optJSONObject("message")
                         ?: throw IllegalStateException("Провайдер вернул ответ без объекта message.")
+                    if (toolsEnabled) markToolCallingSupported(context, settings)
                     val rawContent = message.opt("content")
                     val textPart = when (rawContent) {
                         is String -> rawContent
@@ -762,6 +815,12 @@ object AiProvider {
                                 .put("tool_call_id", call.id)
                                 .put("content", resultText))
                         }
+                        if (pendingAction != null) {
+                            // The local preview is now the source of truth. Do not spend
+                            // another provider request after a write has been staged.
+                            finalReason = "action_staged"
+                            break
+                        }
                         toolRounds++
                         // Tool rounds do not consume the separate answer-continuation budget.
                         continue
@@ -805,6 +864,9 @@ object AiProvider {
                     finalAnswer += "\n\n_Не удалось автоматически получить следующую часть. Предыдущая часть ответа сохранена._"
                 } else if (finalReason == "action_followup_error" && pendingAction != null) {
                     finalAnswer += "\n\n_Черновик действия сохранён на устройстве. Проверь его и подтверди или отмени; повторный ответ модели не получен._"
+                } else if (finalReason == "action_staged" && pendingAction != null) {
+                    finalAnswer = (finalAnswer.takeIf { it.isNotBlank() }?.plus("\n\n") ?: "") +
+                        "План подготовлен. Проверь шаги и предложенное изменение ниже; локальный архив пока не изменён."
                 }
                 recordUsage(
                     context,
@@ -827,7 +889,7 @@ object AiProvider {
             val remaining = maxChars - used
             if (remaining <= 0) break
             val content = if (message.content.length > remaining) message.content.take(remaining) else message.content
-            result.add(AiChatMessage(message.role, content))
+            result.add(AiChatMessage(message.role, content, message.id, message.timestampMillis))
             used += content.length
         }
         return result.asReversed()
@@ -851,7 +913,19 @@ object AiProvider {
     private fun readBody(conn: HttpURLConnection): String {
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val body = stream?.bufferedReader()?.use { reader ->
+            val output = StringBuilder()
+            val buffer = CharArray(8192)
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                require(output.length + count <= 2_000_000) {
+                    "Ответ провайдера слишком велик (лимит 2 МБ). Запрос остановлен для защиты памяти приложения."
+                }
+                output.append(buffer, 0, count)
+            }
+            output.toString()
+        }.orEmpty()
         if (code !in 200..299) {
             val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()
             throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "HTTP $code: ${body.take(300)}")
