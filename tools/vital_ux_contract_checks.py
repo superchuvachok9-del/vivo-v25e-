@@ -49,6 +49,10 @@ checks = {
     "AI settings use a near-full-screen workspace": "Подключение AI" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt") and "fillMaxHeight(.96f)" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt"),
     "AI settings scroll independently from persistent footer": "Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState())" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt") and "saveSettings()" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt"),
     "AI settings close only after successful save": 'if (settingsMessage.startsWith("Подключение сохранено")) showSettings = false' in source("app/src/main/kotlin/com/example/vital/AiScreen.kt"),
+    "health library cards open a dedicated detail view": "selectedRecord = record" in health_data and "Подробности записи" in health_data,
+    "health detail view exposes source and verification status": 'DetailLine("Источник"' in health_data and 'DetailLine("Проверка"' in health_data and 'DetailLine("Заметки"' in health_data,
+    "health detail view offers edit and delete actions": "recordPendingDelete = record; selectedRecord = null" in health_data and "Text(\"Изменить\"" in health_data,
+    "home AI entry is compact rather than a promotional hero": "Спросить VITAL AI" in home and "AiOrb(orbSize = 55.dp)" not in home,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
