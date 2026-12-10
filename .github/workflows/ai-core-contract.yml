@@ -1,0 +1,30 @@
+name: AI Core Contract Checks
+
+on:
+  push:
+    paths:
+      - "app/src/main/kotlin/com/example/vital/**"
+      - "tools/ai_core_contract_checks.py"
+      - ".github/workflows/ai-core-contract.yml"
+  pull_request:
+    paths:
+      - "app/src/main/kotlin/com/example/vital/**"
+      - "tools/ai_core_contract_checks.py"
+      - ".github/workflows/ai-core-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-core-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run AI Core source contracts
+        run: python tools/ai_core_contract_checks.py
