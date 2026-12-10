@@ -317,6 +317,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     var recordDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var recordNotes by remember { mutableStateOf("") }
     var recordVerified by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf("") }
     var editingRecord by remember { mutableStateOf<HealthRecord?>(null) }
     var recordPendingDelete by remember { mutableStateOf<HealthRecord?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
@@ -332,6 +333,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
         recordDate = java.time.LocalDate.now().toString()
         recordNotes = ""
         recordVerified = false
+        formError = ""
     }
     val availableCategories = remember(records) {
         (listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Другое") + records.map { it.category })
@@ -464,12 +466,12 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxWidth(.96f).heightIn(max = 760.dp),
-                shape = RoundedCornerShape(27.dp),
+                modifier = Modifier.fillMaxWidth(.98f).fillMaxHeight(.94f),
+                shape = RoundedCornerShape(25.dp),
                 color = VitalColors.surface,
                 tonalElevation = 4.dp
             ) {
-                Column(Modifier.fillMaxWidth().padding(19.dp)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(if (editingRecord == null) "Новая запись" else "Изменить запись", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
@@ -479,23 +481,32 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                     }
                     Spacer(Modifier.height(15.dp))
                     Column(
-                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("ЧТО ДОБАВЛЯЕМ?", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = .8.sp)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            items(listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Другое")) { type ->
-                                val short = when (type) {
-                                    "Лабораторный результат" -> "Анализ"
-                                    "Препарат или добавка" -> "Препарат"
-                                    else -> type
-                                }
-                                Box(
-                                    Modifier.clip(RoundedCornerShape(18.dp))
-                                        .background(if (chosen == type) VitalColors.mint else VitalColors.surfaceSoft)
-                                        .clickable { chosen = type }.padding(horizontal = 12.dp, vertical = 9.dp)
-                                ) {
-                                    Text(short, color = if (chosen == type) Color.White else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "Лабораторный результат" to "Анализ",
+                                "Препарат или добавка" to "Препарат",
+                                "Измерение" to "Измерение",
+                                "Самочувствие" to "Самочувствие",
+                                "Другое" to "Другое"
+                            ).chunked(2).forEach { pair ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { (type, short) ->
+                                        Box(
+                                            Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                                                .background(if (chosen == type) VitalColors.mint else VitalColors.surfaceSoft)
+                                                .clickable { chosen = type; formError = "" }
+                                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(short, color = if (chosen == type) Color.White else VitalColors.textSecondary,
+                                                style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -559,10 +570,13 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                             if (recordDate.isNotBlank() && runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isFailure) {
                                 Text("Проверь дату: нужен формат ГГГГ-ММ-ДД.", color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
                             }
-                            Text("AI не получает эти данные автоматически. Ты отдельно управляешь доступом.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                            if (formError.isNotBlank()) {
+                                Text(formError, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Запись останется в локальном архиве. AI не получает её автоматически.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { resetEntryForm() }) { Text("Отмена", color = VitalColors.textSecondary) }
                         TextButton(
@@ -592,7 +606,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                                                 showAdd = false
                                             }
                                             .onFailure { storageError = it.message ?: "Не удалось проверить сохранённый архив." }
-                                    }.onFailure { storageError = it.message ?: "Не удалось сохранить запись." }
+                                    }.onFailure { formError = it.message ?: "Не удалось сохранить запись." }
                                 }
                             }
                         ) { Text("Сохранить", color = VitalColors.mint) }
