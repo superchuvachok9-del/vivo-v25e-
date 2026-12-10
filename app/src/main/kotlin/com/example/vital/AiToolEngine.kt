@@ -16,13 +16,21 @@ data class VitalToolProposal(
     val requiresConfirmation: Boolean = true
 )
 
+data class VitalPlanStep(
+    val kind: String,
+    val title: String,
+    val detail: String = ""
+)
+
 data class VitalPendingAction(
     val id: String,
     val name: String,
     val recordId: String,
     val record: HealthRecord,
     val summary: String,
-    val originalRecord: HealthRecord? = null
+    val originalRecord: HealthRecord? = null,
+    val planGoal: String = "",
+    val planSteps: List<VitalPlanStep> = emptyList()
 )
 
 data class VitalActionResult(
@@ -118,8 +126,15 @@ object AiToolEngine {
     fun stageModelAction(
         context: Context,
         name: String,
-        arguments: Map<String, String>
+        arguments: Map<String, String>,
+        planGoal: String = "",
+        precedingSteps: List<VitalPlanStep> = emptyList()
     ): Result<VitalPendingAction> = runCatching {
+        require(precedingSteps.size <= 4) { "План слишком длинный. Раздели задачу на более короткие шаги." }
+        require(precedingSteps.all { it.kind == "read" && it.title.isNotBlank() &&
+            it.title.length <= 120 && it.detail.length <= 240 }) {
+            "План содержит недопустимый шаг."
+        }
         val spec = registry.firstOrNull { it.name == name }
             ?: throw IllegalArgumentException("Неизвестное действие VITAL.")
         require(!spec.readOnly && spec.requiresUserConfirmation) {
@@ -203,13 +218,28 @@ object AiToolEngine {
             else -> throw IllegalArgumentException("Действие $name пока не поддерживается.")
         }
 
+        val boundedGoal = planGoal.trim().take(240)
+        val planSteps = precedingSteps.toMutableList().apply {
+            add(VitalPlanStep(
+                kind = "write",
+                title = when (name) {
+                    "create_record" -> "Подготовить новую запись"
+                    "update_record" -> "Подготовить изменение найденной записи"
+                    "delete_record" -> "Подготовить удаление найденной записи"
+                    else -> "Подготовить действие"
+                },
+                detail = summary
+            ))
+        }
         val pending = VitalPendingAction(
             id = UUID.randomUUID().toString(),
             name = name,
             recordId = recordId,
             record = actionRecord,
             summary = summary,
-            originalRecord = originalRecord
+            originalRecord = originalRecord,
+            planGoal = boundedGoal,
+            planSteps = planSteps
         )
         val json = JSONObject()
             .put("id", pending.id)
@@ -217,6 +247,12 @@ object AiToolEngine {
             .put("record_id", pending.recordId)
             .put("summary", pending.summary)
             .put("record", recordToJson(pending.record))
+            .put("plan_goal", pending.planGoal)
+            .put("plan_steps", JSONArray().apply {
+                pending.planSteps.forEach { step ->
+                    put(JSONObject().put("kind", step.kind).put("title", step.title).put("detail", step.detail))
+                }
+            })
         if (pending.originalRecord != null) {
             json.put("original_record", recordToJson(pending.originalRecord))
         }
@@ -241,13 +277,30 @@ object AiToolEngine {
             recordId = json.optString("record_id"),
             record = recordFromJson(json.getJSONObject("record")),
             summary = json.optString("summary"),
-            originalRecord = json.optJSONObject("original_record")?.let(::recordFromJson)
+            originalRecord = json.optJSONObject("original_record")?.let(::recordFromJson),
+            planGoal = json.optString("plan_goal").take(240),
+            planSteps = (json.optJSONArray("plan_steps") ?: JSONArray()).let { steps ->
+                require(steps.length() <= 5) { "План ожидающего действия повреждён." }
+                (0 until steps.length()).map { index ->
+                    val step = steps.optJSONObject(index)
+                        ?: throw IllegalArgumentException("Шаг плана имеет неверный формат.")
+                    VitalPlanStep(
+                        kind = step.optString("kind"),
+                        title = step.optString("title").take(120),
+                        detail = step.optString("detail").take(240)
+                    )
+                }
+            }
         ).also {
             require(it.id.isNotBlank() && it.recordId.isNotBlank() &&
                 it.name in setOf("create_record", "update_record", "delete_record") &&
                 it.record.id == it.recordId &&
                 (it.originalRecord == null || it.originalRecord.id == it.recordId) &&
-                (it.name == "create_record" || it.originalRecord != null)) {
+                (it.name == "create_record" || it.originalRecord != null) &&
+                it.planSteps.size <= 5 &&
+                it.planSteps.all { step -> step.kind in setOf("read", "write") && step.title.isNotBlank() } &&
+                it.planSteps.count { step -> step.kind == "write" } == 1 &&
+                it.planSteps.lastOrNull()?.kind == "write") {
                 "Ожидающее действие повреждено или имеет неизвестный формат."
             }
         }
