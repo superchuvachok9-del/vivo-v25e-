@@ -45,6 +45,7 @@ checks = {
     "profile routes to one canonical AI settings destination": "fun ProfileScreen(modifier: Modifier, onOpenAi: () -> Unit)" in health_data and "ProfileScreen(Modifier.padding(padding)) { selectedTab = 2 }" in main and "if (showAiSettings)" not in health_data,
     "reminder form uses full-height layout": "Новое напоминание" in health_data and "fillMaxHeight(.92f)" in health_data,
     "reminder form keeps actions outside scrolling content": "Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState())" in health_data and "Сохранить напоминание" in health_data,
+    "reminders use native date and time pickers": "DatePickerDialog(" in health_data and "TimePickerDialog(" in health_data and "readOnly = true" in health_data,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
