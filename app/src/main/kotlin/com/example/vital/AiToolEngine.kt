@@ -104,13 +104,14 @@ object AiToolEngine {
         val pending = loadPending(context).getOrElse {
             return Result.failure(it)
         } ?: return Result.failure(IllegalStateException("Нет ожидающей подтверждения записи."))
-        return HealthMemoryStore.save(context, pending).map { saved ->
-            // The archive write is idempotent for this stable record ID. Draft
-            // cleanup is best-effort: a cleanup failure must not report a
-            // successfully stored record as a failed save.
+        return HealthMemoryStore.save(context, pending).map {
+            // HealthMemoryStore.save returns Result<Unit>, so return the
+            // original record after the archive write succeeds.
+            // Draft cleanup is best-effort and must not turn a successful
+            // archive write into a reported save failure.
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(PENDING_KEY).commit()
-            saved
+            pending
         }
     }
 
