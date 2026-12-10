@@ -279,8 +279,13 @@ object AiToolEngine {
             summary = json.optString("summary"),
             originalRecord = json.optJSONObject("original_record")?.let(::recordFromJson),
             planGoal = json.optString("plan_goal").take(240),
-            planSteps = (json.optJSONArray("plan_steps") ?: JSONArray()).let { steps ->
-                require(steps.length() <= 5) { "План ожидающего действия повреждён." }
+            planSteps = if (!json.has("plan_steps")) {
+                // Backward compatibility for pending actions created before planner metadata.
+                listOf(VitalPlanStep("write", "Подготовить действие", json.optString("summary").take(240)))
+            } else {
+                val steps = json.optJSONArray("plan_steps")
+                    ?: throw IllegalArgumentException("Список шагов плана повреждён.")
+                require(steps.length() in 1..5) { "План ожидающего действия повреждён." }
                 (0 until steps.length()).map { index ->
                     val step = steps.optJSONObject(index)
                         ?: throw IllegalArgumentException("Шаг плана имеет неверный формат.")
