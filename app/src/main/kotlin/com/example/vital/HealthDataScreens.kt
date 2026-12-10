@@ -1,6 +1,8 @@
 package com.example.vital
 
 import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Build
 
@@ -263,14 +265,40 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
                         )
                         Text("КОГДА", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                         OutlinedTextField(
-                            value = reminderDate, onValueChange = { reminderDate = it },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true,
-                            label = { Text("Дата · ГГГГ-ММ-ДД") }
+                            value = reminderDate,
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val initialDate = runCatching { java.time.LocalDate.parse(reminderDate) }
+                                    .getOrDefault(java.time.LocalDate.now().plusDays(1))
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, day ->
+                                        reminderDate = java.time.LocalDate.of(year, month + 1, day).toString()
+                                    },
+                                    initialDate.year, initialDate.monthValue - 1, initialDate.dayOfMonth
+                                ).show()
+                            },
+                            readOnly = true,
+                            singleLine = true,
+                            label = { Text("Дата") },
+                            trailingIcon = { Text("Выбрать", color = VitalColors.mint, fontSize = 11.sp) }
                         )
                         OutlinedTextField(
-                            value = reminderTime, onValueChange = { reminderTime = it },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true,
-                            label = { Text("Время · ЧЧ:ММ") }
+                            value = reminderTime,
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val initialTime = runCatching { java.time.LocalTime.parse(reminderTime) }
+                                    .getOrDefault(java.time.LocalTime.of(9, 0))
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute -> reminderTime = "%02d:%02d".format(hour, minute) },
+                                    initialTime.hour, initialTime.minute, true
+                                ).show()
+                            },
+                            readOnly = true,
+                            singleLine = true,
+                            label = { Text("Время") },
+                            trailingIcon = { Text("Выбрать", color = VitalColors.mint, fontSize = 11.sp) }
                         )
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
