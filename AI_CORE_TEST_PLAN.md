@@ -126,6 +126,10 @@ and installing a debug build.
       total limit and no write is staged.
 - [ ] Return two or more write tool calls in one model response. Expected: reject the batch;
       no write is staged or committed.
+- [ ] Return a write tool call followed by a search call in the same response. Expected:
+      reject the invalid order before staging the write.
+- [ ] After a write is staged, make the model request another search/tool round. Expected:
+      stop model tool execution and return the staged plan for local confirmation.
 - [ ] Confirm a plan. Expected: only its single final write action is applied locally; read
       steps remain read-only.
 - [ ] Restore an encrypted pending action created before planner metadata existed. Expected:
