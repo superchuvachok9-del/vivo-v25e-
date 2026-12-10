@@ -148,6 +148,23 @@ and installing a debug build.
 
 ## Provider and response handling
 
+- [ ] First explicit tool request to a supported provider/model marks its capability as
+      supported; later matching requests use the cached result.
+- [ ] First explicit tool request to a model that rejects tools parameters marks only that
+      provider/model pair unsupported and retries once without tools.
+- [ ] After a model is marked unsupported, ordinary chat continues without tool parameters.
+- [ ] Switching to a different model does not reuse another model's capability status.
+- [ ] OpenCode Zen does not receive tool parameters until its protocol is verified.
+- [ ] Verify conversation entries persist stable message IDs and timestamps; legacy entries
+      without those fields load with generated IDs and are rewritten on the next save.
+- [ ] Compact a long conversation, restart the app, and verify summary anchor identity is
+      preserved. Trim history beyond 300 messages and verify the retained tail remains usable.
+- [ ] Clear the conversation and verify both transcript and summary anchor are cleared.
+- [ ] Return a provider response larger than 2 MB. Expected: bounded error, no JSON parse or
+      unbounded response accumulation.
+- [ ] Run tools/ai_core_contract_checks.py. Expected: all static contract checks pass.
+- [ ] Verify the GitHub Actions AI Core Contract Checks workflow runs on relevant changes.
+
 - [ ] Test each configured provider with a known supported model.
 - [ ] Test an unsupported model/API protocol. Expected: clear compatibility error, not
       a misleading empty assistant response.
