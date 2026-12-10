@@ -279,11 +279,13 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
     val totalFat = dayEntries.sumOf { it.fat }
     val targets = NutritionCalculator.targets(snapshot.profile)
 
-    fun persist(updated: NutritionSnapshot) {
-        if (storageError.isNotBlank()) return
+    fun persist(updated: NutritionSnapshot): Boolean {
+        if (storageError.isNotBlank()) return false
+        var saved = false
         NutritionStore.save(context, updated)
-            .onSuccess { snapshot = updated; storageError = "" }
+            .onSuccess { snapshot = updated; storageError = ""; saved = true }
             .onFailure { storageError = it.message ?: "Не удалось сохранить дневник питания." }
+        return saved
     }
 
     LazyColumn(
@@ -406,8 +408,7 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
 
     if (showGoals) {
         NutritionGoalsDialog(snapshot.profile, onDismiss = { showGoals = false }) { profile ->
-            persist(snapshot.copy(profile = profile))
-            showGoals = false
+            if (persist(snapshot.copy(profile = profile))) showGoals = false
         }
     }
     if (showFood) {
@@ -418,9 +419,10 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
             val previous = editingFood
             val updatedEntries = if (previous == null) listOf(entry) + snapshot.entries
                 else snapshot.entries.map { if (it.id == previous.id) entry.copy(id = previous.id) else it }
-            persist(snapshot.copy(entries = updatedEntries))
-            showFood = false
-            editingFood = null
+            if (persist(snapshot.copy(entries = updatedEntries))) {
+                showFood = false
+                editingFood = null
+            }
         }
     }
 }
