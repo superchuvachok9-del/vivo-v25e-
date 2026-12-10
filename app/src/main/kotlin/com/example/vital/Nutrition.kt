@@ -387,6 +387,7 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
                                     color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                             }
                             Text("${entry.calories}", color = VitalColors.textSecondary, style = MaterialTheme.typography.labelLarge)
+                            Text("Изменить", Modifier.padding(start = 8.dp), color = VitalColors.mint, style = MaterialTheme.typography.labelSmall)
                             Text("×", Modifier.clickable {
                                 NutritionStore.deleteEntry(context, snapshot, entry.id)
                                     .onSuccess { snapshot = it; storageError = "" }
@@ -613,7 +614,7 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                     if (estimate != null) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
                             .background(VitalColors.surfaceSoft).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("РАСЧЁТНЫЙ ОРИЕНТИР", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
+                            Text(if (estimate.estimated) "РАСЧЁТНЫЙ ОРИЕНТИР" else "ТВОЯ ЦЕЛЬ", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium)
                             Text("${estimate.calories} ккал в день", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                             Text("Б ${estimate.protein} г · Ж ${estimate.fat} г · У ${estimate.carbs} г",
                                 color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
