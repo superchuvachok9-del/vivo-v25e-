@@ -101,24 +101,37 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("VITAL / HEALTH", color = VitalColors.turquoise, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Твоё здоровье", color = VitalColors.textPrimary, style = MaterialTheme.typography.displaySmall)
-                Text("Показатели, динамика и напоминания.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text("VITAL / YOUR HEALTH", color = VitalColors.turquoise, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("Здоровье —\nэто твоя история.", color = VitalColors.textPrimary, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+                Text("Показатели, изменения и важные события — в одном живом пространстве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ПОСЛЕДНЕЕ ИЗМЕРЕНИЕ", color = VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(latest?.value?.ifBlank { "—" } ?: "—", color = VitalColors.textPrimary, fontSize = 48.sp, lineHeight = 54.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(latest?.unit?.ifBlank { latest.title } ?: "нет измерений", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text(latest?.date ?: "Добавь первое измерение", color = VitalColors.textMuted, fontSize = 11.sp)
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF203E38), Color(0xFF42665A), Color(0xFF718875))))
+                .padding(19.dp)) {
+                Canvas(Modifier.matchParentSize()) {
+                    drawCircle(Color(0xFFD8E68B).copy(alpha=.10f), size.minDimension*.46f,
+                        Offset(size.width*.96f,size.height*.12f))
+                    drawCircle(Color(0xFFD8E68B).copy(alpha=.13f), size.minDimension*.31f,
+                        Offset(size.width*.96f,size.height*.12f), style=Stroke(1.dp.toPx()))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Text("ПОСЛЕДНЕЕ ИЗМЕРЕНИЕ", color = Color(0xFFD8E6C8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(latest?.value?.ifBlank { "—" } ?: "—", color = Color.White, fontSize = 47.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.padding(bottom = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(latest?.unit?.ifBlank { latest.title } ?: "пока нет данных", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text(latest?.date ?: "Добавь первое измерение", color = Color.White.copy(alpha=.68f), fontSize = 11.sp)
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha=.18f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${records.size} записей  ·  ${measurements} измерений", color = Color.White.copy(alpha=.82f), style = MaterialTheme.typography.bodySmall)
+                        Text("Личная история", color = Color(0xFFD8E68B), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                androidx.compose.material3.HorizontalDivider(color = VitalColors.border, thickness = 1.dp)
-                Text("Здесь отображаются твои последние введённые значения. VITAL не рассчитывает общий медицинский балл.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
