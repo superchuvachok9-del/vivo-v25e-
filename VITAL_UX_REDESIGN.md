@@ -45,6 +45,22 @@ Keep five primary destinations to avoid a crowded six-item bottom bar:
 - Never send nutrition or health records to AI automatically. Existing explicit privacy controls remain in force.
 - Preserve the existing encrypted health archive and CRUD behavior.
 
+## Follow-up interaction improvements
+
+The first navigation and nutrition pass exposed a second usability issue: tall forms were being presented inside compact alert dialogs. On phone-sized screens, this made the content scroll inside a constrained modal while the primary action stayed at the bottom of a crowded layout.
+
+The follow-up pass changes the interaction pattern:
+
+- Health record creation/editing uses a near-full-height form with a dedicated scroll area and persistent bottom actions.
+- Health record type selection uses a compact two-column choice layout instead of a horizontally scrolling row of long labels.
+- Form validation errors are kept separate from archive/storage errors. A bad field no longer incorrectly marks the encrypted archive as unavailable or permanently disables saving.
+- Food creation/editing uses the same full-height pattern, with macro fields grouped together and the primary action always visible.
+- Existing food entries can be tapped and edited without creating a duplicate record; their stable IDs are preserved.
+- The target calculator uses a guided full-height layout and clearly distinguishes a calculated estimate from a manually configured target.
+- The health archive screen is labelled “Библиотека” to match its location inside the Health destination.
+
+These changes preserve the existing local encrypted storage and do not add automatic AI access to health or nutrition records.
+
 ## Reference research
 
 - MyFitnessPal Today: puts diary, calories, macros and meal logging at the center; offers a single quick-add path and repeat-yesterday workflow. https://support.myfitnesspal.com/hc/en-us/articles/39985611667341-Your-Today-tab
@@ -54,10 +70,16 @@ Keep five primary destinations to avoid a crowded six-item bottom bar:
 - Nielsen Norman Group on progressive disclosure: keep frequent tasks visible, move rare/advanced controls behind clear secondary actions, and avoid too many disclosure levels. https://www.nngroup.com/articles/progressive-disclosure/
 - Systematic review of mHealth usability heuristics: minimize irrelevant information, avoid long dialog sequences, use clear options and reduce overload. https://journals.sagepub.com/doi/full/10.1177/20552076241253539
 
-## Delivery order
+## Delivery status and next steps
 
-1. Introduce the dedicated nutrition data model and calculator.
-2. Add the Nutrition destination and merge Health + Data into a single Health hub.
-3. Simplify Home to remove duplicated routes and marketing-heavy blocks.
-4. Rework remaining screen hierarchy and common components.
-5. Add regression checks for encryption, date filtering, macro math, and navigation; then compile and test on device in CodeAssist.
+Completed in source:
+1. Introduced the dedicated encrypted nutrition data model, diary and target calculator.
+2. Added the Nutrition destination and merged Health + Data into a single Health hub with “Обзор” and “Библиотека”.
+3. Simplified Home and removed duplicate routes/category grids.
+4. Reworked health record, food-entry and nutrition-goal forms for phone-sized screens.
+5. Added source-contract checks for navigation, encryption, backup/restore, macro math, form layout and editing behavior.
+
+Still required:
+1. Continue simplifying Health and Profile hierarchy and unify remaining dialog patterns.
+2. Add verified food search/favorites/recipes only when a reliable data source is selected.
+3. Run a full CodeAssist Kotlin build and test navigation, keyboard behavior, form scrolling, backups and CRUD on a physical Android device. GitHub source-contract checks are not a substitute for Android compilation or device testing.
