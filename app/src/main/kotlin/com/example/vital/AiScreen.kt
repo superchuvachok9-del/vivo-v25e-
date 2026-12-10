@@ -190,7 +190,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                     "delete_record" -> "Удалил выбранную запись из локальной библиотеки."
                     else -> "Действие выполнено."
                 }
-                messages.add(AiChatMessage("assistant", completed))
+                messages.add(AiChatMessage("assistant", completed + "\n\nЕсли в исходной задаче остались следующие изменения, скажи «продолжай» — подготовлю следующий шаг отдельно."))
                 pendingAction = null
                 notice = "Подтверждённое действие выполнено локально."
             }.onFailure {
