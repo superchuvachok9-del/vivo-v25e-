@@ -64,6 +64,9 @@ The follow-up pass changes the interaction pattern:
 - Profile no longer contains a second, separate AI provider editor. Its AI connection card opens the canonical AI destination, so provider/model/key changes have one source of truth.
 - Reminder creation uses a near-full-height form with a dedicated scroll area, clear date/time grouping, a daily-repeat explanation and persistent save/cancel actions.
 - Reminder date and time are selected with native Android pickers rather than requiring users to type formatted values manually.
+- AI provider setup is now a near-full-screen workspace with its own scrolling content and a persistent save/close footer; it no longer competes with the chat in a cramped alert dialog.
+- AI connection settings close only after a successful save, keeping invalid or incomplete configuration visible for correction.
+- The Health library already provides text search across title, value, unit, notes, category, source and date, category filters, sort order and inline edit/delete actions; this pass preserves those behaviors rather than duplicating them elsewhere.
 
 These changes preserve the existing local encrypted storage and do not add automatic AI access to health or nutrition records.
 
