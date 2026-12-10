@@ -32,6 +32,12 @@ checks = {
     "navigation icon labels match destinations": 'listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")' in components,
     "profile has no decorative placeholder sections": "Твоё пространство" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "ВНЕШНИЙ ВИД" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
     "AI privacy copy includes nutrition isolation": "Дневник питания хранится отдельно" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "health record form uses near-full-height layout": ".fillMaxWidth(.98f).fillMaxHeight(.94f)" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "health form keeps save actions outside scroll region": "Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "health form errors do not poison archive state": "var formError by remember" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "onFailure { formError = it.message" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "nutrition food form supports editing": "editingFood = entry" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "entry.copy(id = previous.id)" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
+    "nutrition food form has persistent bottom actions": "Добавить в дневник" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "fillMaxHeight(.94f)" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
+    "nutrition goals use guided full-height form": "Калькулятор целей КБЖУ" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
 }
 
 failed = [name for name, ok in checks.items() if not ok]
