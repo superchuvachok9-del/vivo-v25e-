@@ -645,6 +645,12 @@ object AiProvider {
 
                     val rawCalls = message.optJSONArray("tool_calls")
                     if (rawCalls != null && rawCalls.length() > 0) {
+                        // Once a write has been staged, no further model tools may run.
+                        // Return the staged proposal for local confirmation instead.
+                        if (pendingAction != null) {
+                            finalReason = "action_followup_error"
+                            break
+                        }
                         if (!toolsEnabled) {
                             if (textPart.isNotBlank()) answerParts.add(textPart)
                             finalReason = reason
@@ -671,11 +677,11 @@ object AiProvider {
                             throw IllegalArgumentException("Модель запросила действие, которого пользователь не разрешал этим сообщением.")
                         }
                         if (calls.count { it.name != "search_records" } > 1) {
-                            if (pendingAction != null) {
-                                finalReason = "action_followup_error"
-                                break
-                            }
                             throw IllegalArgumentException("За один шаг можно подготовить только одно изменение данных.")
+                        }
+                        val writeCallIndex = calls.indexOfFirst { it.name != "search_records" }
+                        if (writeCallIndex >= 0 && calls.drop(writeCallIndex + 1).isNotEmpty()) {
+                            throw IllegalArgumentException("План должен завершать все поиски до единственного шага изменения.")
                         }
                         messages.put(JSONObject(message.toString()).put("role", "assistant"))
                         for (call in calls) {
