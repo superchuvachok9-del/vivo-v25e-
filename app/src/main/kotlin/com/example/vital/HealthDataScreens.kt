@@ -484,7 +484,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                     ) {
                         Text("ЧТО ДОБАВЛЯЕМ?", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = .8.sp)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            items(listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое")) { type ->
+                            items(listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Другое")) { type ->
                                 val short = when (type) {
                                     "Лабораторный результат" -> "Анализ"
                                     "Препарат или добавка" -> "Препарат"
