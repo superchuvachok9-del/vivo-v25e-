@@ -322,6 +322,17 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     var selectedCategoryFilter by remember { mutableStateOf("Все") }
     var searchQuery by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
+    fun resetEntryForm() {
+        showAdd = false
+        editingRecord = null
+        chosen = ""
+        recordTitle = ""
+        recordValue = ""
+        recordUnit = ""
+        recordDate = java.time.LocalDate.now().toString()
+        recordNotes = ""
+        recordVerified = false
+    }
     val availableCategories = remember(records) {
         (listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое") + records.map { it.category })
             .filter { it.isNotBlank() }.distinct().sorted()
@@ -360,7 +371,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
                     .background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(21.dp))
-                    .clickable { chosen = ""; editingRecord = null; showAdd = true }
+                    .clickable { resetEntryForm(); showAdd = true }
                     .padding(horizontal = 17.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -449,7 +460,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
     }
     if (showAdd) {
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showAdd = false; editingRecord = null },
+            onDismissRequest = { resetEntryForm() },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             androidx.compose.material3.Surface(
@@ -464,7 +475,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                             Text(if (editingRecord == null) "Новая запись" else "Изменить запись", color = VitalColors.textPrimary, style = MaterialTheme.typography.headlineSmall)
                             Text("Сохраняется только в твоём личном архиве", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("✕", Modifier.clickable { showAdd = false; editingRecord = null }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
+                        Text("✕", Modifier.clickable { resetEntryForm() }.padding(8.dp), color = VitalColors.textMuted, fontSize = 19.sp)
                     }
                     Spacer(Modifier.height(15.dp))
                     Column(
@@ -555,10 +566,7 @@ fun DataScreen(modifier: Modifier, initialCategory: String? = null, onInitialCat
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            showAdd = false; editingRecord = null; chosen = ""; recordTitle = ""; recordValue = ""; recordUnit = ""
-                            recordDate = java.time.LocalDate.now().toString(); recordNotes = ""; recordVerified = false
-                        }) { Text("Отмена", color = VitalColors.textSecondary) }
+                        TextButton(onClick = { resetEntryForm() }) { Text("Отмена", color = VitalColors.textSecondary) }
                         TextButton(
                             enabled = chosen.isNotBlank() && recordTitle.isNotBlank() &&
                                 runCatching { java.time.LocalDate.parse(recordDate.trim()) }.isSuccess && storageError.isBlank(),
