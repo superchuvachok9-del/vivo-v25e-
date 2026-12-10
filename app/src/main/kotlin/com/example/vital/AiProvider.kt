@@ -650,10 +650,8 @@ object AiProvider {
                         ) && listOf("unsupported", "not support", "unknown parameter", "unrecognized", "invalid").any {
                             detail.contains(it)
                         }
-                        if (pendingAction != null) {
-                            finalReason = "action_followup_error"
-                            break
-                        }
+                        // A staged write exits the loop immediately; this request
+                        // failure path is therefore reached only before staging.
                         if (!toolsRejected) throw failure
                         markToolCallingUnsupported(context, settings)
                         // Retry exactly once without optional tool fields. This keeps
