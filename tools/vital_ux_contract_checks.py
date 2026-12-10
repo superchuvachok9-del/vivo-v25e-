@@ -56,6 +56,11 @@ checks = {
     "health detail view offers edit and delete actions": "recordPendingDelete = record; selectedRecord = null" in health_data and "Text(\"Изменить\"" in health_data,
     "home is a visual daily dashboard, not a stack of generic cards": "ТВОЙ РИТМ СЕГОДНЯ" in home and "DailyCalorieDial" in home and "QuickAction" in home and "HeroSignalArtwork" not in home,
     "nutrition uses a distinct visual energy hero": "VITAL / NOURISH" in nutrition and "ЭНЕРГИЯ ЗА ДЕНЬ" in nutrition and "Brush.linearGradient" in nutrition,
+    "nutrition diary has quick day shortcuts": 'Вчера' in nutrition and 'Сегодня' in nutrition and "selectedDate = date" in nutrition,
+    "nutrition meal groups have distinct visual identities": 'val mealMark = when (meal)' in nutrition and "mealEntries.size" in nutrition,
+    "health library shows a real archive summary": "ТВОЯ ИСТОРИЯ" in health_data and "records.count { it.verified }" in health_data,
+    "profile has a visual control-center hero": "Твоё пространство." in health_data and "Под защитой" in health_data,
+    "AI workspace has provider-aware identity": "VITAL INTELLIGENCE" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt") and "Подключи модель, чтобы начать" in source("app/src/main/kotlin/com/example/vital/AiScreen.kt"),
 }
 
 failed = [name for name, ok in checks.items() if not ok]
