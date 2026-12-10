@@ -893,10 +893,26 @@ fun ProfileScreen(modifier: Modifier, onOpenAi: () -> Unit) {
         contentPadding = PaddingValues(top = 22.dp, bottom = 34.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("VITAL / CONTROL CENTER", color = VitalColors.turquoise, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                Text("Профиль", color = VitalColors.textPrimary, style = MaterialTheme.typography.displayLarge)
-                Text("Настрой приложение под себя.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF1D3D34), Color(0xFF426957), Color(0xFF6D8066))))
+                .padding(19.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VITAL / CONTROL CENTER", color = Color(0xFFD8E68B), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                Text("Твоё пространство.", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                Text("Настройки, подключения и защита личной информации — в одном месте.", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .10f)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("AI", color = Color(0xFFD8E68B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(if (AiProvider.isConfigured(context)) "Подключён" else "Не настроен", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .10f)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("АРХИВ", color = Color(0xFFD8E68B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("Локально", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .10f)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ДАННЫЕ", color = Color(0xFFD8E68B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("Под защитой", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
         item {
