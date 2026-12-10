@@ -48,6 +48,13 @@ references, not runtime dependencies.
 - The model response type can return both final text and the pending action so the UI can
   display the exact local confirmation preview. If the model fails to produce final prose after
   staging, VITAL still returns the staged action for confirmation.
+- A bounded Agent Planner V1 records up to four successful read-only search steps and
+  one final write proposal (five steps total). The plan goal, ordered steps, and exact staged
+  action are stored together in the encrypted pending-action payload. The chat previews the
+  full plan before confirmation. The planner never commits writes, never stages more than one
+  write per plan, and requires a separate user confirmation for that write. Older pending
+  actions without planner metadata are upgraded in memory to a one-step plan when restored.
+  Multi-write batches, autonomous background execution, and unattended loops are not enabled.
 - Local record search accepts explicit requests such as "найди мои записи о сне",
   "покажи записи про сон" or "отыщи мои данные".
 - Local record create, update, and delete operations are routed through `AiToolEngine`.
@@ -79,8 +86,9 @@ references, not runtime dependencies.
 
 1. Add provider/model capability controls and more precise detection of unsupported tool
    parameters; verify the request loop against real supported and unsupported models.
-2. Add automated tests for intent negation, malformed model output, action staging, confirmation
-   recovery, duplicate confirmation, archive read failures, and explicit deletion.
+2. Add executable regression coverage for plan ordering, bounded step counts, legacy pending
+   action restoration, intent negation, malformed model output, confirmation recovery, and
+   archive read failures.
 3. Replace extractive chat summaries with stable message IDs and summary ranges.
 4. Migrate the encrypted JSON archive to a transactional local database only after a
    backward-compatible migration and recovery/export path are designed.
@@ -90,5 +98,6 @@ references, not runtime dependencies.
 This is not yet a fully autonomous agent. Provider-native function calling now supports
 bounded local search and confirmation-gated create/update/delete proposals. The model cannot
 commit those write actions. Contextual save extraction still uses a validated JSON response
-followed by a user-review draft. Autonomous multi-step planning beyond the bounded tool loop,
-RAG, and background proactive agents remain future work.
+followed by a user-review draft. The bounded Agent Planner V1 can sequence local read-only searches before one
+confirmation-gated write. General multi-write plans, RAG, and background proactive agents
+remain future work.
