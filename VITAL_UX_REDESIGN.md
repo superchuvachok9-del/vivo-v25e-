@@ -115,3 +115,14 @@ Still required:
 1. Continue simplifying Health and Profile hierarchy and unify remaining dialog patterns.
 2. Add verified food search/favorites/recipes only when a reliable data source is selected.
 3. Run a full CodeAssist Kotlin build and test navigation, keyboard behavior, form scrolling, backups and CRUD on a physical Android device. GitHub source-contract checks are not a substitute for Android compilation or device testing.
+
+## VITAL 2.0 — full-surface interaction pass
+
+The next implementation pass carries the visual language into the remaining high-traffic destinations:
+
+- **Nutrition diary:** adds one-tap “Вчера / Сегодня” date shortcuts and distinct meal identities with compact entry counts. Existing date navigation, manual food values, edit/delete, encrypted storage and explicit privacy boundaries remain intact.
+- **Health library:** adds a forest-toned archive summary showing total records, current filtered count and the number explicitly verified by the user. It does not infer a medical status from the archive.
+- **AI workspace:** replaces the generic chat title with a provider-aware workspace header and adds a privacy-oriented starting cue. Existing confirmation gates, consent handling, encrypted history and staged local actions are preserved.
+- **Profile:** becomes a visual control center with a live AI connection indicator and clear local-storage context; backup, restore and destructive actions remain separate.
+
+Source-contract coverage was expanded for these interactions. The checks are structural regression checks only: they do not compile Kotlin or verify layout on a physical Android device.
