@@ -48,6 +48,23 @@ references, not runtime dependencies.
 - The model response type can return both final text and the pending action so the UI can
   display the exact local confirmation preview. If the model fails to produce final prose after
   staging, VITAL still returns the staged action for confirmation.
+- Tool-calling capability is cached per provider/model using a SHA-256 model key.
+  A successful tools-enabled response marks support; an explicit unsupported-tool-parameter
+  error marks the model unsupported and retries once without tools. Ordinary chat remains
+  available, and OpenCode Zen stays disabled until its protocol is verified. The settings UI
+  displays the cached compatibility state.
+- Once a write proposal has been staged, the provider loop stops immediately instead of making
+  another model request. The encrypted local preview is the source of truth and the user decides
+  whether to confirm or discard it.
+- Conversation messages now carry stable IDs and timestamps. Encrypted transcript persistence
+  writes both fields while loading older entries without them remains backward-compatible.
+  Extractive summary compaction stores the stable ID of the last summarized message; this avoids
+  relying only on a mutable message count and safely handles the 300-message retention window.
+- Provider response bodies are bounded to 2 MB before JSON parsing to limit memory exposure from
+  malformed or unexpectedly large endpoint responses.
+- tools/ai_core_contract_checks.py provides standard-library static regression checks for
+  critical privacy, planner, persistence, and recovery contracts. GitHub Actions runs these
+  checks on relevant changes. These checks do not replace Kotlin compilation or device tests.
 - A bounded Agent Planner V1 records up to four successful read-only search steps and
   one final write proposal (five steps total). The plan goal, ordered steps, and exact staged
   action are stored together in the encrypted pending-action payload. The chat previews the
@@ -84,12 +101,12 @@ references, not runtime dependencies.
 
 ## Next implementation stages
 
-1. Add provider/model capability controls and more precise detection of unsupported tool
-   parameters; verify the request loop against real supported and unsupported models.
-2. Add executable regression coverage for plan ordering, bounded step counts, legacy pending
-   action restoration, intent negation, malformed model output, confirmation recovery, and
-   archive read failures.
-3. Replace extractive chat summaries with stable message IDs and summary ranges.
+1. Verify cached provider/model capability detection against real supported and
+   unsupported endpoints; the current automated check validates source contracts only.
+2. Add executable Kotlin behavior tests when a compatible build/test harness is available;
+   the current GitHub workflow runs dependency-free source contract checks.
+3. Replace extractive chat summaries with semantic summaries only if they can preserve
+   provenance and avoid turning conversation statements into verified personal facts.
 4. Migrate the encrypted JSON archive to a transactional local database only after a
    backward-compatible migration and recovery/export path are designed.
 
