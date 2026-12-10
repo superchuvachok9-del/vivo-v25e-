@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Fast source-contract checks for VITAL navigation and nutrition V1."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def source(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+main = source("app/src/main/kotlin/com/example/vital/MainActivity.kt")
+home = source("app/src/main/kotlin/com/example/vital/HomeScreen.kt")
+hub = source("app/src/main/kotlin/com/example/vital/HealthHub.kt")
+nutrition = source("app/src/main/kotlin/com/example/vital/Nutrition.kt")
+components = source("app/src/main/kotlin/com/example/vital/VitalComponents.kt")
+health_data = source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt")
+
+checks = {
+    "five primary destinations": 'listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")' in main,
+    "nutrition is a dedicated destination": "1 -> NutritionScreen" in main,
+    "health and library are grouped": "3 -> HealthHubScreen" in main and '"Обзор", "Библиотека"' in hub,
+    "home has a direct nutrition route": "onOpenNutrition" in home and "selectedTab = 1" in main,
+    "home no longer repeats old promo and category grids": "HeroSignalArtwork" not in home and "HomeCategory" not in home,
+    "nutrition diary has separate structured entries": all(x in nutrition for x in ("data class NutritionEntry", "val meal: String", "val protein: Double", "val carbs: Double", "val fat: Double")),
+    "nutrition archive uses local encryption": "AiProvider.encryptLocalResult" in nutrition and "AiProvider.decryptLocalResult" in nutrition,
+    "nutrition writes verify the existing archive first": "loadResult(context).getOrElse" in nutrition,
+    "nutrition backup supports export and restore": "fun exportJsonResult(context: Context)" in nutrition and "fun importJsonResult(context: Context" in nutrition,
+    "daily diary has four meal groups": all(x in nutrition for x in ('"Завтрак"', '"Обед"', '"Ужин"', '"Перекус"')),
+    "macro energy uses 4/4/9": "protein.coerceAtLeast(0.0) * 4.0" in nutrition and "fat.coerceAtLeast(0.0) * 9.0" in nutrition,
+    "nutrition targets are labelled as estimates": "расчётная оценка" in nutrition and "не медицинское назначение" in nutrition,
+    "nutrition backup is exposed in Profile": "NutritionStore.exportJsonResult(context)" in health_data and "NutritionStore.importJsonResult(context, json)" in health_data,
+    "generic library no longer offers nutrition as a record type": 'listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое")' not in health_data,
+    "navigation icon labels match destinations": 'listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")' in components,
+}
+
+failed = [name for name, ok in checks.items() if not ok]
+for name, ok in checks.items():
+    print(f'{"PASS" if ok else "FAIL"}: {name}')
+print(f"\n{len(checks) - len(failed)}/{len(checks)} source contracts passed.")
+if failed:
+    raise SystemExit(1)
