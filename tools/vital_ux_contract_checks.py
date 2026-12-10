@@ -40,6 +40,8 @@ checks = {
     "nutrition goals use guided full-height form": "Калькулятор целей КБЖУ" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "profile separates backups from destructive actions": "РЕЗЕРВНЫЕ КОПИИ" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "ОПАСНАЯ ЗОНА" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
     "health overview avoids decorative AI promotion": "AiOrb(orbSize = 48.dp)" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "Показатели, динамика и напоминания." in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "nutrition forms remain open on save failure": "fun persist(updated: NutritionSnapshot): Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "if (saved) {" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
+    "nutrition form receives save result": "onSave: (NutritionEntry) -> Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "onSave: (NutritionProfile) -> Boolean" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
 }
 
 failed = [name for name, ok in checks.items() if not ok]
