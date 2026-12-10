@@ -29,6 +29,8 @@ archive = source("app/src/main/kotlin/com/example/vital/HealthMemory.kt")
 checks = [
     ("stable message IDs are persisted", '"id", message.id' in provider and 'item.optString("id")' in provider),
     ("legacy messages receive IDs", 'UUID.randomUUID().toString()' in provider and 'timestamp_ms' in provider),
+    ("request trimming preserves message identity", 'AiChatMessage(message.role, content, message.id, message.timestampMillis)' in provider),
+    ("memory trimming preserves message identity", 'AiChatMessage(message.role, message.content.takeLast(remaining), message.id, message.timestampMillis)' in memory),
     ("conversation compaction uses a stable anchor", 'conversation_summary_through_id_v1' in memory and 'indexOfFirst { it.id ==' in memory),
     ("clearing a conversation clears its summary", 'remove("conversation_summary_through_id_v1")' in provider),
     ("tool schemas reject extra arguments", 'additionalProperties", false' in provider),
@@ -36,6 +38,7 @@ checks = [
     ("tool capability is cached per model", 'tool_support_v1_' in provider and 'toolCallingKnownUnsupported' in provider),
     ("unsupported tool parameters fall back to ordinary chat", 'markToolCallingUnsupported(context, settings)' in provider and 'remove("tool_choice")' in provider),
     ("successful tool requests mark capability supported", 'markToolCallingSupported(context, settings)' in provider),
+    ("AI settings display provider/model compatibility", 'Инструменты модели:' in screen and 'toolCallingStatus' in screen),
     ("tool loop has a bounded response size", 'output.length + count <= 2_000_000' in provider),
     ("planner caps read steps", 'precedingSteps.size <= 4' in engine),
     ("planner requires exactly one final write step", 'planSteps.count { step -> step.kind == "write" } == 1' in engine and 'planSteps.lastOrNull()?.kind == "write"' in engine),
