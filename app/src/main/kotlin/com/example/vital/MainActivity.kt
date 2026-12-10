@@ -63,7 +63,7 @@ private fun VitalApp() {
             1 -> NutritionScreen(Modifier.padding(padding))
             2 -> AiScreen(Modifier.padding(padding), question, { question = it })
             3 -> HealthHubScreen(Modifier.padding(padding), requestedCategory) { requestedCategory = null }
-            else -> ProfileScreen(Modifier.padding(padding))
+            else -> ProfileScreen(Modifier.padding(padding)) { selectedTab = 2 }
         }
     }
 }
