@@ -98,13 +98,10 @@ fun HealthScreen(modifier: Modifier, onOpenData: () -> Unit) {
             Text("Не удалось прочитать архив. Данные не удалены и не считаются пустыми. Не очищай данные приложения; причина: ${archiveRead.exceptionOrNull()?.message ?: "ошибка чтения"}", Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(VitalColors.surface).border(1.dp, VitalColors.critical.copy(alpha = .35f), RoundedCornerShape(14.dp)).padding(13.dp), color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
         }
         item {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("VITAL / HEALTH", color = VitalColors.turquoise, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    Text("Твоё здоровье", color = VitalColors.textPrimary, style = MaterialTheme.typography.displaySmall)
-                    Text("Наблюдай. Сравнивай. Понимай.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
-                }
-                AiOrb(orbSize = 48.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("VITAL / HEALTH", color = VitalColors.turquoise, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Твоё здоровье", color = VitalColors.textPrimary, style = MaterialTheme.typography.displaySmall)
+                Text("Показатели, динамика и напоминания.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
