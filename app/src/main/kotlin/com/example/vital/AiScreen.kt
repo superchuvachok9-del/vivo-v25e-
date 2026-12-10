@@ -709,7 +709,7 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
                             color = VitalColors.textMuted, fontSize = 19.sp)
                     }
                     Spacer(Modifier.height(10.dp))
-                                        Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Column(Modifier.weight(1f, fill = true).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("СОХРАНЁННЫЕ ПОДКЛЮЧЕНИЯ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                                         Box {
                                             Row(
