@@ -29,14 +29,14 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun VitalTabIcon(index: Int, selected: Boolean) {
     val c = if (selected) VitalColors.mint else VitalColors.textMuted
-    Canvas(Modifier.size(22.dp).semantics { contentDescription = listOf("Главная", "AI", "Здоровье", "Данные", "Профиль").getOrElse(index) { "Раздел" } }) {
+    Canvas(Modifier.size(22.dp).semantics { contentDescription = listOf("Главная", "Питание", "AI", "Здоровье", "Профиль").getOrElse(index) { "Раздел" } }) {
         val w = size.width; val h = size.height
         val st = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
         when (index) {
             0 -> { val p = Path().apply { moveTo(w*.12f,h*.48f); lineTo(w*.5f,h*.13f); lineTo(w*.88f,h*.48f); moveTo(w*.24f,h*.43f); lineTo(w*.24f,h*.88f); lineTo(w*.76f,h*.88f); lineTo(w*.76f,h*.43f) }; drawPath(p,c,style=st) }
-            1 -> { drawCircle(c,w*.28f,Offset(w*.5f,h*.5f),style=st); drawCircle(c,w*.07f,Offset(w*.5f,h*.5f)); drawLine(c,Offset(w*.5f,h*.03f),Offset(w*.5f,h*.19f),1.6.dp.toPx()); drawLine(c,Offset(w*.5f,h*.81f),Offset(w*.5f,h*.97f),1.6.dp.toPx()); drawLine(c,Offset(w*.03f,h*.5f),Offset(w*.19f,h*.5f),1.6.dp.toPx()); drawLine(c,Offset(w*.81f,h*.5f),Offset(w*.97f,h*.5f),1.6.dp.toPx()) }
-            2 -> { val p=Path().apply { moveTo(w*.5f,h*.88f); cubicTo(w*.35f,h*.72f,w*.08f,h*.53f,w*.08f,h*.31f); cubicTo(w*.08f,h*.07f,w*.39f,h*.02f,w*.5f,h*.25f); cubicTo(w*.61f,h*.02f,w*.92f,h*.07f,w*.92f,h*.31f); cubicTo(w*.92f,h*.53f,w*.65f,h*.72f,w*.5f,h*.88f) }; drawPath(p,c,style=st) }
-            3 -> { drawRoundRect(c,Offset(w*.18f,h*.08f),Size(w*.64f,h*.84f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),style=st); for(i in 0..2) drawLine(c,Offset(w*.32f,h*(.32f+i*.19f)),Offset(w*.68f,h*(.32f+i*.19f)),1.5.dp.toPx()) }
+            1 -> { drawLine(c,Offset(w*.34f,h*.18f),Offset(w*.34f,h*.88f),1.8.dp.toPx()); drawLine(c,Offset(w*.24f,h*.18f),Offset(w*.24f,h*.42f),1.5.dp.toPx()); drawLine(c,Offset(w*.44f,h*.18f),Offset(w*.44f,h*.42f),1.5.dp.toPx()); drawArc(c,0f,180f,false,Offset(w*.24f,h*.32f),Size(w*.2f,h*.2f),style=st); drawLine(c,Offset(w*.72f,h*.18f),Offset(w*.72f,h*.88f),1.8.dp.toPx()); drawArc(c,180f,180f,false,Offset(w*.58f,h*.18f),Size(w*.28f,h*.3f),style=st) }
+            2 -> { drawCircle(c,w*.28f,Offset(w*.5f,h*.5f),style=st); drawCircle(c,w*.07f,Offset(w*.5f,h*.5f)); drawLine(c,Offset(w*.5f,h*.03f),Offset(w*.5f,h*.19f),1.6.dp.toPx()); drawLine(c,Offset(w*.5f,h*.81f),Offset(w*.5f,h*.97f),1.6.dp.toPx()); drawLine(c,Offset(w*.03f,h*.5f),Offset(w*.19f,h*.5f),1.6.dp.toPx()); drawLine(c,Offset(w*.81f,h*.5f),Offset(w*.97f,h*.5f),1.6.dp.toPx()) }
+            3 -> { val p=Path().apply { moveTo(w*.5f,h*.88f); cubicTo(w*.35f,h*.72f,w*.08f,h*.53f,w*.08f,h*.31f); cubicTo(w*.08f,h*.07f,w*.39f,h*.02f,w*.5f,h*.25f); cubicTo(w*.61f,h*.02f,w*.92f,h*.07f,w*.92f,h*.31f); cubicTo(w*.92f,h*.53f,w*.65f,h*.72f,w*.5f,h*.88f) }; drawPath(p,c,style=st) }
             else -> { drawCircle(c,w*.27f,Offset(w*.5f,h*.34f),style=st); drawArc(c,200f,140f,false,Offset(w*.12f,h*.52f),Size(w*.76f,h*.55f),style=st) }
         }
     }
