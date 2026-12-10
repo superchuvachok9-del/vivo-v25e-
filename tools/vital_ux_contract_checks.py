@@ -16,6 +16,8 @@ health_data = source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt
 
 checks = {
     "five primary destinations": 'listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")' in main,
+    "custom floating navigation replaces stock Material navigation": "VitalBottomBar(selectedTab = selectedTab" in main and "NavigationBarItem(" not in main,
+    "AI is the visually central navigation action": 'Text("✳"' in main and "listOf(0, 1)" in main and "listOf(3, 4)" in main,
     "nutrition is a dedicated destination": "1 -> NutritionScreen" in main,
     "health and library are grouped": "3 -> HealthHubScreen" in main and '"Обзор", "Библиотека"' in hub,
     "home has a direct nutrition route": "onOpenNutrition" in home and "selectedTab = 1" in main,
