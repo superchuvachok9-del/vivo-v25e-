@@ -477,7 +477,7 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                 OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Белки, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(fat, { fat = it }, Modifier.fillMaxWidth(), label = { Text("Жиры, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(carbs, { carbs = it }, Modifier.fillMaxWidth(), label = { Text("Углеводы, г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("Пустые поля КБЖУ рассчитываются ориентировочно. Ноль означает «рассчитать автоматически».", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Если не задать БЖУ вручную, белки и жиры рассчитываются как ориентиры от веса (1,6 и 0,8 г/кг), углеводы — из оставшейся калорийности. Это не медицинское назначение; при необходимости укажи свои значения.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -486,11 +486,12 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                 val ageValue = age.toIntOrNull() ?: 0
                 val heightValue = height.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
                 val weightValue = weight.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val calorieValue = calories.toIntOrNull() ?: 0
-                val p = protein.toIntOrNull() ?: 0
-                val c = carbs.toIntOrNull() ?: 0
-                val f = fat.toIntOrNull() ?: 0
-                if (listOf(calorieValue, p, c, f).any { it < 0 }) error = "Цели не могут быть отрицательными."
+                val calorieValue = if (calories.isBlank()) 0 else calories.toIntOrNull()
+                val p = if (protein.isBlank()) 0 else protein.toIntOrNull()
+                val c = if (carbs.isBlank()) 0 else carbs.toIntOrNull()
+                val f = if (fat.isBlank()) 0 else fat.toIntOrNull()
+                if (calorieValue == null || p == null || c == null || f == null) error = "Введи целые числовые значения целей или оставь поле пустым."
+                else if (listOf(calorieValue, p, c, f).any { it < 0 }) error = "Цели не могут быть отрицательными."
                 else if (age.isNotBlank() && ageValue !in 14..100) error = "Проверь возраст (14–100)."
                 else if (height.isNotBlank() && heightValue !in 100.0..230.0) error = "Проверь рост (100–230 см)."
                 else if (weight.isNotBlank() && weightValue !in 30.0..300.0) error = "Проверь вес (30–300 кг)."
