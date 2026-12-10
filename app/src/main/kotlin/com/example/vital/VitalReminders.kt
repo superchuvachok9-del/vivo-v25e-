@@ -152,7 +152,10 @@ object ReminderScheduler {
             .setContentTitle("Напоминание VITAL")
             .setContentText("Открой VITAL, чтобы посмотреть детали.")
             .setAutoCancel(true)
-            .setPriority(Notification.PRIORITY_DEFAULT)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            builder.setPriority(Notification.PRIORITY_DEFAULT)
+        }
         if (contentIntent != null) builder.setContentIntent(contentIntent)
         if (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             manager.notify(reminder.id.hashCode(), builder.build())
