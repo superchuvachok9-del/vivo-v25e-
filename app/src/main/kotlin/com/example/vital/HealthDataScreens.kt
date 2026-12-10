@@ -658,19 +658,8 @@ private fun LibraryTypeRow(title: String, detail: String, tint: Color, onClick: 
 }
 
 @Composable
-fun ProfileScreen(modifier: Modifier) {
+fun ProfileScreen(modifier: Modifier, onOpenAi: () -> Unit) {
     val context = LocalContext.current
-    val saved = remember { AiProvider.load(context) }
-    var selectedProviderId by remember { mutableStateOf(saved.providerId) }
-    val endpoint = AiProvider.endpointFor(selectedProviderId)
-    var providerMenu by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf(saved.model) }
-    var apiKey by remember { mutableStateOf(saved.apiKey) }
-    var showAiSettings by remember { mutableStateOf(false) }
-    var models by remember { mutableStateOf(emptyList<String>()) }
-    var loadingModels by remember { mutableStateOf(false) }
-    var providerMessage by remember { mutableStateOf("") }
-    var showModels by remember { mutableStateOf(false) }
     var showDeleteRecords by remember { mutableStateOf(false) }
     var profileNotice by remember { mutableStateOf("") }
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
@@ -761,14 +750,14 @@ fun ProfileScreen(modifier: Modifier) {
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).clickable { showAiSettings = true }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).clickable { onOpenAi() }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("AI PROVIDER", Modifier.weight(1f), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(if (AiProvider.isConfigured(context)) "ПОДКЛЮЧЕНО" else "НАСТРОИТЬ", color = if (AiProvider.isConfigured(context)) VitalColors.success else VitalColors.terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Подключение нейросети", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleLarge)
                 Text(if (AiProvider.isConfigured(context)) "Модель: ${AiProvider.load(context).model}" else "Выбери сервис, добавь ключ и модель. Ключ хранится зашифрованным на устройстве.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("Открыть настройки  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
+                Text("Открыть вкладку AI и настройки  ↗", color = VitalColors.mint, style = MaterialTheme.typography.labelLarge)
             }
         }
         item {
@@ -824,105 +813,6 @@ fun ProfileScreen(modifier: Modifier) {
             }
         }
         item { Text("VITAL  ·  PERSONAL HEALTH INTELLIGENCE", color = VitalColors.textMuted, fontSize = 9.sp, letterSpacing = 1.sp) }
-    }
-
-    if (showAiSettings) {
-        AlertDialog(
-            onDismissRequest = { showAiSettings = false },
-            containerColor = VitalColors.surface,
-            title = { Text("AI-провайдер", color = VitalColors.textPrimary) },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Выбери сервис, вставь ключ — адрес подключения VITAL настроит автоматически.", color = VitalColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    Text("AI-ПРОВАЙДЕР", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(VitalColors.surfaceSoft)
-                                .clickable { providerMenu = true }.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(AiProvider.providers.firstOrNull { it.id == selectedProviderId }?.name ?: "OpenRouter", color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                                Text("Нажми, чтобы сменить сервис", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text("⌄", color = VitalColors.mint, fontSize = 20.sp)
-                        }
-                        androidx.compose.material3.DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
-                            AiProvider.providers.forEach { provider ->
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(provider.name) },
-                                    onClick = {
-                                        selectedProviderId = provider.id
-                                        val savedConnection = AiProvider.loadConnections(context).firstOrNull { it.settings.providerId == provider.id }
-                                        apiKey = savedConnection?.settings?.apiKey.orEmpty()
-                                        model = savedConnection?.settings?.model.orEmpty()
-                                        models = emptyList()
-                                        showModels = false
-                                        providerMessage = if (savedConnection == null) "Для этого сервиса ещё нет сохранённого подключения." else "Восстановлено сохранённое подключение."
-                                        providerMenu = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API-ключ") }, singleLine = true, placeholder = { Text("Вставь свой ключ") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                    Text("МОДЕЛЬ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (model.isBlank()) "Модель не выбрана" else model, Modifier.weight(1f), color = if (model.isBlank()) VitalColors.textMuted else VitalColors.textPrimary, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = {
-                            loadingModels = true
-                            providerMessage = ""
-                            AiProvider.fetchModels(context, AiProviderSettings(endpoint, model, apiKey, selectedProviderId)) { result ->
-                                loadingModels = false
-                                result.onSuccess { models = it; showModels = true; providerMessage = if (it.isEmpty()) "Сервис не вернул список моделей." else "Выбери модель из списка." }
-                                    .onFailure { providerMessage = it.message ?: "Не удалось получить модели." }
-                            }
-                        }, enabled = !loadingModels && apiKey.isNotBlank()) { Text(if (loadingModels) "Загрузка…" else "Загрузить") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            if (model.isNotBlank() && apiKey.isNotBlank()) {
-                                val settings = AiProviderSettings(endpoint, model, apiKey, selectedProviderId)
-                                AiProvider.save(context, settings)
-                                val existing = AiProvider.loadConnections(context).firstOrNull {
-                                    it.settings.providerId == selectedProviderId && it.settings.model == model
-                                }
-                                val profile = AiConnectionProfile(
-                                    existing?.id ?: java.util.UUID.randomUUID().toString(),
-                                    "${AiProvider.providers.firstOrNull { it.id == selectedProviderId }?.name ?: "AI"} · $model",
-                                    settings
-                                )
-                                AiProvider.saveConnection(context, profile)
-                                providerMessage = "Подключение сохранено в список переключения."
-                            } else providerMessage = "Вставь API-ключ и выбери модель."
-                        }) { Text("Сохранить") }
-                    }
-                    if (showModels && models.isNotEmpty()) {
-                        Text("ДОСТУПНЫЕ МОДЕЛИ", color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        LazyColumn(
-                            Modifier.fillMaxWidth().heightIn(max = 260.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp)
-                        ) {
-                            items(models) { id ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { model = id; showModels = false }
-                                        .padding(horizontal = 4.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(id, Modifier.weight(1f), color = if (model == id) VitalColors.mint else VitalColors.textPrimary, style = MaterialTheme.typography.bodySmall)
-                                    if (model == id) Text("✓", color = VitalColors.mint)
-                                }
-                                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
-                            }
-                        }
-                    }
-                    if (providerMessage.isNotBlank()) Text(providerMessage, color = if (providerMessage.contains("сохранено") || providerMessage.contains("удалены")) VitalColors.success else VitalColors.warning, style = MaterialTheme.typography.bodySmall)
-                    Text("Ключ шифруется Android Keystore и хранится локально. Запросы отправляются напрямую выбранному сервису. Не вставляй ключи в публичные репозитории.", color = VitalColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = { TextButton(onClick = { showAiSettings = false }) { Text("Готово", color = VitalColors.mint) } },
-            dismissButton = { TextButton(onClick = { AiProvider.deleteProviderConnections(context, selectedProviderId); val active = AiProvider.load(context); selectedProviderId = active.providerId; apiKey = active.apiKey; model = active.model; providerMessage = "Ключ и сохранённые подключения выбранного провайдера удалены."; }) { Text("Удалить ключ и подключения", color = VitalColors.warning) } }
-        )
     }
 
     if (showDeleteRecords) {
