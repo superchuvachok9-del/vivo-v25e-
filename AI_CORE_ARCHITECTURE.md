@@ -38,8 +38,13 @@ references, not runtime dependencies.
   a fresh proposal. The chat previews the proposed change or deletion and requires an explicit
   yes/no response. Confirmation applies the action locally; cancellation removes only the
   pending proposal.
-- Pending actions survive process restarts. Create/update are idempotent by stable record ID;
-  a retry of an already-completed delete is treated as success when the target is absent.
+- Pending actions survive process restarts. Confirmation is retry-safe after a process
+  interruption: create recognizes the exact staged record already written and refuses to
+  overwrite a different record with the same ID; update recognizes the exact proposed snapshot
+  already applied before checking the original snapshot for stale conflicts; delete recognizes
+  an already-absent target. Pending-action cleanup is best-effort, so a cleanup failure does not
+  turn a completed archive mutation into a misleading failure. Restored action payloads are
+  validated for matching record IDs and mandatory original snapshots on update/delete.
 - The model response type can return both final text and the pending action so the UI can
   display the exact local confirmation preview. If the model fails to produce final prose after
   staging, VITAL still returns the staged action for confirmation.
