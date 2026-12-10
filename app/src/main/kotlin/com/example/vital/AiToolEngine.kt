@@ -258,31 +258,50 @@ object AiToolEngine {
     fun confirmPendingAction(context: Context): Result<VitalActionResult> {
         val pending = loadPendingAction(context).getOrElse { return Result.failure(it) }
             ?: return Result.failure(IllegalStateException("Нет ожидающего действия."))
+        val records = HealthMemoryStore.loadResult(context).getOrElse {
+            return Result.failure(it)
+        }
+        val current = records.firstOrNull { it.id == pending.recordId }
+
         val applied: Result<HealthRecord?> = when (pending.name) {
-            "create_record" -> HealthMemoryStore.save(context, pending.record).map { pending.record }
+            "create_record" -> {
+                // A retry after a successful archive write must not overwrite an
+                // unrelated record that happens to share the staged ID.
+                when {
+                    current == pending.record -> Result.success(current)
+                    current != null -> Result.failure(
+                        IllegalStateException("ID новой записи уже занят другой записью. Черновик не применён.")
+                    )
+                    else -> HealthMemoryStore.save(context, pending.record).map { pending.record }
+                }
+            }
             "update_record" -> {
-                val records = HealthMemoryStore.loadResult(context)
-                    .getOrElse { return Result.failure(it) }
-                val current = records.firstOrNull { it.id == pending.recordId }
+                val existing = current
                     ?: return Result.failure(IllegalStateException("Запись уже отсутствует. Подготовь действие заново."))
-                if (pending.originalRecord != null && current != pending.originalRecord) {
-                    Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и подготовь изменение заново."))
-                } else updateRecord(context, pending.recordId, pending.record).map { it }
+                when {
+                    existing == pending.record -> Result.success(existing)
+                    pending.originalRecord != null && existing != pending.originalRecord ->
+                        Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и подготовь изменение заново."))
+                    else -> updateRecord(context, pending.recordId, pending.record).map { it }
+                }
             }
             "delete_record" -> {
-                val records = HealthMemoryStore.loadResult(context)
-                    .getOrElse { return Result.failure(it) }
-                val current = records.firstOrNull { it.id == pending.recordId }
-                if (current == null) Result.success(null)
-                else if (pending.originalRecord != null && current != pending.originalRecord) {
-                    Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и проверь цель удаления заново."))
-                } else deleteRecord(context, pending.recordId).map { null }
+                when {
+                    current == null -> Result.success(null)
+                    pending.originalRecord != null && current != pending.originalRecord ->
+                        Result.failure(IllegalStateException("Запись изменилась после подготовки. Отмени черновик и проверь цель удаления заново."))
+                    else -> deleteRecord(context, pending.recordId).map { null }
+                }
             }
             else -> Result.failure(IllegalArgumentException("Неизвестное ожидающее действие."))
         }
-        return applied.mapCatching { saved ->
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().remove(PENDING_ACTION_KEY).commit()
+        return applied.map { saved ->
+            // Cleanup is best-effort. If persistence fails, the pending action remains
+            // and the equality checks above safely recognize a completed retry.
+            runCatching {
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit().remove(PENDING_ACTION_KEY).commit()
+            }
             VitalActionResult(pending.name, saved, pending.summary)
         }
     }
