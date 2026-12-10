@@ -408,7 +408,9 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
 
     if (showGoals) {
         NutritionGoalsDialog(snapshot.profile, onDismiss = { showGoals = false }) { profile ->
-            if (persist(snapshot.copy(profile = profile))) showGoals = false
+            val saved = persist(snapshot.copy(profile = profile))
+            if (saved) showGoals = false
+            saved
         }
     }
     if (showFood) {
@@ -419,10 +421,12 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
             val previous = editingFood
             val updatedEntries = if (previous == null) listOf(entry) + snapshot.entries
                 else snapshot.entries.map { if (it.id == previous.id) entry.copy(id = previous.id) else it }
-            if (persist(snapshot.copy(entries = updatedEntries))) {
+            val saved = persist(snapshot.copy(entries = updatedEntries))
+            if (saved) {
                 showFood = false
                 editingFood = null
             }
+            saved
         }
     }
 }
@@ -460,7 +464,7 @@ private fun NutritionFoodDialog(
     date: String,
     initial: NutritionEntry? = null,
     onDismiss: () -> Unit,
-    onSave: (NutritionEntry) -> Unit
+    onSave: (NutritionEntry) -> Boolean
 ) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
     var portion by remember(initial?.id) { mutableStateOf(initial?.portion.orEmpty()) }
@@ -519,11 +523,11 @@ private fun NutritionFoodDialog(
                             val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
                             if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
                             else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
-                            else onSave(NutritionEntry(
+                            else if (!onSave(NutritionEntry(
                                 id = initial?.id ?: java.util.UUID.randomUUID().toString(),
                                 date = date, meal = meal, name = name.trim(), portion = portion.trim(),
                                 calories = kcal, protein = p, carbs = c, fat = f
-                            ))
+                            ))) error = "Не удалось сохранить. Архив питания недоступен; проверь сообщение на основном экране."
                         }
                     }) { Text(if (initial == null) "Добавить в дневник" else "Сохранить изменения", color = VitalColors.mint) }
                 }
@@ -533,7 +537,7 @@ private fun NutritionFoodDialog(
 }
 
 @Composable
-private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Unit, onSave: (NutritionProfile) -> Unit) {
+private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Unit, onSave: (NutritionProfile) -> Boolean) {
     var sex by remember { mutableStateOf(profile.sex) }
     var age by remember { mutableStateOf(if (profile.age > 0) profile.age.toString() else "") }
     var height by remember { mutableStateOf(if (profile.heightCm > 0) fmtMacro(profile.heightCm) else "") }
@@ -658,7 +662,7 @@ private fun NutritionGoalsDialog(profile: NutritionProfile, onDismiss: () -> Uni
                         else if (height.isNotBlank() && heightValue !in 100.0..230.0) error = "Проверь рост (100–230 см)."
                         else if (weight.isNotBlank() && weightValue !in 30.0..300.0) error = "Проверь вес (30–300 кг)."
                         else if (sex.isBlank() && (age.isNotBlank() || height.isNotBlank() || weight.isNotBlank())) error = "Выбери пол для расчёта или очисти параметры."
-                        else onSave(NutritionProfile(sex, ageValue, heightValue, weightValue, activity, goal, calorieValue, p, c, f))
+                        else if (!onSave(NutritionProfile(sex, ageValue, heightValue, weightValue, activity, goal, calorieValue, p, c, f))) error = "Не удалось сохранить цели. Архив питания недоступен; проверь сообщение на основном экране."
                     }) { Text("Сохранить цели", color = VitalColors.mint) }
                 }
             }
