@@ -783,8 +783,9 @@ object AiProvider {
                                         )
                                         // Read the Result outside a callback so Kotlin's
                                         // control-flow analysis sees the state transition.
-                                        stagedResult.getOrNull()?.let { staged ->
-                                            pendingAction = staged
+                                        val stagedAction = stagedResult.getOrNull()
+                                        if (stagedAction != null) {
+                                            pendingAction = stagedAction
                                         }
                                         stagedResult.fold(
                                             onSuccess = { "Действие подготовлено и сохранено как зашифрованный черновик. Архив пока не изменён. Требуется явное подтверждение пользователя. Сводка: ${it.summary}" },
