@@ -38,6 +38,8 @@ checks = {
     "nutrition food form supports editing": "editingFood = entry" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "entry.copy(id = previous.id)" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "nutrition food form has persistent bottom actions": "Добавить в дневник" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt") and "fillMaxHeight(.94f)" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
     "nutrition goals use guided full-height form": "Калькулятор целей КБЖУ" in source("app/src/main/kotlin/com/example/vital/Nutrition.kt"),
+    "profile separates backups from destructive actions": "РЕЗЕРВНЫЕ КОПИИ" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "ОПАСНАЯ ЗОНА" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "health overview avoids decorative AI promotion": "AiOrb(orbSize = 48.dp)" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "Показатели, динамика и напоминания." in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
 }
 
 failed = [name for name, ok in checks.items() if not ok]
