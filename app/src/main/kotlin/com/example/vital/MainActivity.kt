@@ -59,7 +59,7 @@ private fun VitalApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 2 }, { category -> requestedCategory = category; selectedTab = 3 }, { selectedTab = 4 })
+            0 -> HomeScreen(Modifier.padding(padding), { selectedTab = 2 }, { selectedTab = 1 }, { category -> requestedCategory = category; selectedTab = 3 }, { selectedTab = 4 })
             1 -> NutritionScreen(Modifier.padding(padding))
             2 -> AiScreen(Modifier.padding(padding), question, { question = it })
             3 -> HealthHubScreen(Modifier.padding(padding), requestedCategory) { requestedCategory = null }
