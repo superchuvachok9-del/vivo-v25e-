@@ -315,6 +315,20 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
                 color = VitalColors.critical, style = MaterialTheme.typography.bodySmall)
         }
         item {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(-1L to "Вчера", 0L to "Сегодня").forEach { (offset, label) ->
+                    val date = LocalDate.now().plusDays(offset)
+                    val selected = selectedDate == date
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                        .background(if (selected) VitalColors.mint.copy(alpha = .14f) else VitalColors.surface)
+                        .border(1.dp, if (selected) VitalColors.mint.copy(alpha = .45f) else VitalColors.border, RoundedCornerShape(13.dp))
+                        .clickable { selectedDate = date }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (selected) VitalColors.mint else VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +392,15 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
             val mealEntries = dayEntries.filter { it.meal == meal }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(meal, Modifier.weight(1f), color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                    val mealMark = when (meal) { "Завтрак" -> "☀"; "Обед" -> "◒"; "Ужин" -> "☾"; else -> "✦" }
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(VitalColors.surfaceSoft), contentAlignment = Alignment.Center) {
+                        Text(mealMark, color = VitalColors.mint, fontSize = 17.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(meal, color = VitalColors.textPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text(if (mealEntries.isEmpty()) "Пока нет записей" else "${mealEntries.size} поз.", color = VitalColors.textMuted, fontSize = 10.sp)
+                    }
                     Text("${mealEntries.sumOf { it.calories }} ккал", color = VitalColors.textSecondary, style = MaterialTheme.typography.labelMedium)
                     Text("＋", Modifier.clip(CircleShape).clickable { activeMeal = meal; showFood = true }.padding(start = 11.dp, end = 5.dp), color = VitalColors.mint, fontSize = 22.sp)
                 }
