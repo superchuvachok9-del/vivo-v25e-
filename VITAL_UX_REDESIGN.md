@@ -81,6 +81,26 @@ These changes preserve the existing local encrypted storage and do not add autom
 - Nielsen Norman Group on progressive disclosure: keep frequent tasks visible, move rare/advanced controls behind clear secondary actions, and avoid too many disclosure levels. https://www.nngroup.com/articles/progressive-disclosure/
 - Systematic review of mHealth usability heuristics: minimize irrelevant information, avoid long dialog sequences, use clear options and reduce overload. https://journals.sagepub.com/doi/full/10.1177/20552076241253539
 
+## Visual design direction — VITAL 2.0
+
+The next design pass intentionally moves beyond form layout. VITAL should feel like a calm, tactile personal dashboard rather than a clinical data-entry utility.
+
+### Design principles
+- **Editorial hierarchy:** fewer generic section labels, stronger typography, expressive short headlines and clear visual rhythm.
+- **Signature forest surfaces:** deep mineral/forest gradients for important daily context, warm mineral backgrounds for supporting information, and restrained lime highlights.
+- **Data as visual objects:** progress dials, macro markers, trend lines and timeline elements should communicate status at a glance instead of repeating values in stacked text cards.
+- **Contextual actions:** actions appear next to the thing they affect; avoid generic lists of buttons and duplicate routes.
+- **Progressive depth:** overview first, details and editing only when a user opens an item. Forms remain task-specific tools, not the primary visual identity of the product.
+- **No fake intelligence:** never invent a health score, status, trend or recommendation to make the screen look richer.
+
+### Implemented visual pass
+- Home rebuilt as a daily editorial dashboard: forest-gradient daily rhythm hero, calorie progress dial, compact macro tiles, personal health history and two contextual quick actions.
+- Health overview now has a distinctive forest hero with the latest real measurement and archive context integrated into one composition.
+- Nutrition now has a separate visual identity: “Nourish” editorial header and a forest energy panel for daily calories, remaining target and progress.
+- Existing encrypted data models, navigation destinations and explicit AI privacy rules remain unchanged.
+
+This is the beginning of a visual-system redesign, not a claim that every screen is finished. Profile, AI workspace, library details, meal diary rows and form interactions still need to be brought into the same design language.
+ 
 ## Delivery status and next steps
 
 Completed in source:
