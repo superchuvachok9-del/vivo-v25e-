@@ -663,6 +663,39 @@ fun ProfileScreen(modifier: Modifier) {
     var showDeleteRecords by remember { mutableStateOf(false) }
     var profileNotice by remember { mutableStateOf("") }
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    var pendingNutritionExport by remember { mutableStateOf<String?>(null) }
+    val exportNutritionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val payload = pendingNutritionExport
+            if (payload == null) profileNotice = "Экспорт питания отменён: данные не подготовлены."
+            else runCatching {
+                val stream = context.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("Не удалось открыть файл для записи.")
+                stream.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
+            }.onSuccess { profileNotice = "Резервная копия дневника питания сохранена." }
+                .onFailure { profileNotice = "Не удалось сохранить дневник питания: ${it.message ?: "ошибка записи"}" }
+        } else profileNotice = "Экспорт питания отменён."
+        pendingNutritionExport = null
+    }
+    val importNutritionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("Не удалось прочитать выбранный файл.")
+                val json = stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val buffer = CharArray(8192)
+                    val output = StringBuilder()
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        if (output.length + count > 5_000_000) throw IllegalArgumentException("Файл слишком большой (максимум 5 МБ).")
+                        output.append(buffer, 0, count)
+                    }
+                    output.toString()
+                }
+                NutritionStore.importJsonResult(context, json).getOrThrow()
+            }.onSuccess { added -> profileNotice = "Дневник питания восстановлен. Добавлено записей: $added." }
+                .onFailure { profileNotice = "Импорт питания отменён: ${it.message ?: "файл не удалось проверить"}" }
+        }
+    }
     val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val payload = pendingExportJson
@@ -749,7 +782,7 @@ fun ProfileScreen(modifier: Modifier) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VitalColors.surface).border(1.dp, VitalColors.border, RoundedCornerShape(20.dp)).padding(horizontal = 15.dp, vertical = 5.dp)) {
                 Text("ДАННЫЕ И ПРИВАТНОСТЬ", Modifier.padding(top = 11.dp, bottom = 5.dp), color = VitalColors.turquoise, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                ProfileActionRow("Сохранить резервную копию", "Создать JSON-файл со всеми записями") {
+                ProfileActionRow("Резервная копия здоровья", "Анализы, измерения, препараты и заметки") {
                     HealthMemoryStore.exportJsonResult(context)
                         .onSuccess { json ->
                             pendingExportJson = json
@@ -760,6 +793,19 @@ fun ProfileScreen(modifier: Modifier) {
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 ProfileActionRow("Восстановить из JSON", "Добавить записи из резервной копии без перезаписи текущих") {
                     importBackupLauncher.launch(arrayOf("application/json", "text/*"))
+                }
+                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
+                ProfileActionRow("Экспорт дневника питания", "Отдельный JSON-файл с целями и приёмами пищи") {
+                    NutritionStore.exportJsonResult(context)
+                        .onSuccess { json ->
+                            pendingNutritionExport = json
+                            exportNutritionLauncher.launch("vital-nutrition-${java.time.LocalDate.now()}.json")
+                        }
+                        .onFailure { profileNotice = "Экспорт питания отменён: ${it.message ?: "не удалось прочитать дневник"}" }
+                }
+                androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
+                ProfileActionRow("Восстановить дневник питания", "Добавить приёмы пищи из отдельной копии") {
+                    importNutritionLauncher.launch(arrayOf("application/json", "text/*"))
                 }
                 androidx.compose.material3.HorizontalDivider(color = VitalColors.border)
                 ProfileActionRow("Удалить все записи здоровья", "Безвозвратно удалить локальную библиотеку") { showDeleteRecords = true }
