@@ -188,6 +188,58 @@ object NutritionStore {
         check(ok) { "Android не подтвердил сохранение дневника питания." }
     }
 
+    fun exportJsonResult(context: Context): Result<String> = loadResult(context).mapCatching { snapshot ->
+        val profile = snapshot.profile
+        val profileJson = JSONObject()
+            .put("sex", profile.sex).put("age", profile.age)
+            .put("height_cm", profile.heightCm).put("weight_kg", profile.weightKg)
+            .put("activity_factor", profile.activityFactor).put("goal", profile.goal)
+            .put("calorie_target", profile.calorieTarget).put("protein_target", profile.proteinTarget)
+            .put("carbs_target", profile.carbsTarget).put("fat_target", profile.fatTarget)
+        val entries = JSONArray()
+        snapshot.entries.forEach { entry ->
+            entries.put(JSONObject().put("id", entry.id).put("date", entry.date).put("meal", entry.meal)
+                .put("name", entry.name).put("portion", entry.portion).put("calories", entry.calories)
+                .put("protein", entry.protein).put("carbs", entry.carbs).put("fat", entry.fat))
+        }
+        JSONObject().put("app", "VITAL_NUTRITION").put("schema_version", 1)
+            .put("exported_at", java.time.Instant.now().toString()).put("profile", profileJson)
+            .put("entries", entries).toString(2)
+    }
+
+    fun importJsonResult(context: Context, json: String): Result<Int> = runCatching {
+        require(json.length <= 5_000_000) { "Файл слишком большой для безопасного импорта (максимум 5 МБ)." }
+        val root = JSONObject(json)
+        require(root.optString("app") == "VITAL_NUTRITION") { "Это не резервная копия дневника питания VITAL." }
+        require(root.optInt("schema_version") == 1) { "Версия резервной копии питания не поддерживается." }
+        val p = root.optJSONObject("profile") ?: JSONObject()
+        val importedProfile = NutritionProfile(p.optString("sex"), p.optInt("age"), p.optDouble("height_cm"),
+            p.optDouble("weight_kg"), p.optDouble("activity_factor", 1.2), p.optString("goal", "Поддержание"),
+            p.optInt("calorie_target"), p.optInt("protein_target"), p.optInt("carbs_target"), p.optInt("fat_target"))
+        val array = root.optJSONArray("entries") ?: throw IllegalArgumentException("В файле отсутствует дневник питания.")
+        require(array.length() <= 20000) { "В резервной копии слишком много записей." }
+        val imported = (0 until array.length()).map { index ->
+            val item = array.optJSONObject(index) ?: throw IllegalArgumentException("Запись №${index + 1} имеет неверный формат.")
+            val name = item.optString("name").trim()
+            val date = item.optString("date")
+            val meal = item.optString("meal", "Перекус")
+            val calories = item.optInt("calories", -1)
+            val protein = item.optDouble("protein", -1.0)
+            val carbs = item.optDouble("carbs", -1.0)
+            val fat = item.optDouble("fat", -1.0)
+            require(name.isNotBlank() && meal in nutritionMeals) { "Проверь название или приём пищи в записи №${index + 1}." }
+            require(runCatching { LocalDate.parse(date) }.isSuccess) { "В записи №${index + 1} неверная дата." }
+            require(calories >= 0 && listOf(protein, carbs, fat).all { it.isFinite() && it >= 0 }) { "В записи №${index + 1} неверные значения КБЖУ." }
+            NutritionEntry(item.optString("id").ifBlank { UUID.randomUUID().toString() }, date, meal, name,
+                item.optString("portion"), calories, protein, carbs, fat)
+        }
+        val current = loadResult(context).getOrElse { throw IllegalStateException("Не удалось безопасно прочитать текущий дневник. Импорт отменён.", it) }
+        val ids = current.entries.map { it.id }.toHashSet()
+        val additions = imported.filter { ids.add(it.id) }
+        val profile = if (current.profile == NutritionProfile()) importedProfile else current.profile
+        save(context, current.copy(profile = profile, entries = current.entries + additions)).getOrThrow()
+        additions.size
+    }
     fun deleteEntry(context: Context, snapshot: NutritionSnapshot, id: String): Result<NutritionSnapshot> {
         val updated = snapshot.copy(entries = snapshot.entries.filterNot { it.id == id })
         return save(context, updated).map { updated }
