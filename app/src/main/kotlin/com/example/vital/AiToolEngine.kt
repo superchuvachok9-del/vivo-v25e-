@@ -344,8 +344,10 @@ object AiToolEngine {
         if (q.isBlank()) return emptySet()
         val actions = linkedSetOf<String>()
         val deniesSearch = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:ищ\\p{L}*|иск\\p{L}*|смотр\\p{L}*|чита\\p{L}*|использ\\p{L}*|обраща\\p{L}*|\\blook\\b|search|read|use)\\b").containsMatchIn(q)
-        if (!deniesSearch && (allowsModelRecordSearch(text) ||
-            Regex("(?iu)\\b(?:найди|покажи|отыщи|сравни|учитывая)\\b").containsMatchIn(q))) {
+        // Generic verbs like "покажи пример" must never expose private-record tools.
+        // Search is enabled only when the latest message explicitly refers to the user's
+        // own saved records/data/results.
+        if (!deniesSearch && allowsModelRecordSearch(text)) {
             actions.add("search_records")
         }
         val deniesCreate = Regex("(?iu)(?:не|don't|do not|never)(?:\\s+\\p{L}+){0,4}\\s+(?:запис\\p{L}*|сохран\\p{L}*|добав\\p{L}*|созда\\p{L}*|save|create)\\b").containsMatchIn(q)
@@ -458,7 +460,7 @@ object AiToolEngine {
         if (normalized.isBlank()) return false
         if (Regex("(?iu)(?:не|don't|do not|never)\\s+(?:ищи|ищите|смотри|читай|используй|обращайся|search|read|use)\\b").containsMatchIn(normalized)) return false
         return Regex(
-            "(?iu)(мои\\s+(?:личные\\s+)?(?:записи|данные|заметки)|моих\\s+(?:записях|данных|заметках)|по\\s+моим\\s+данным|в\\s+моей\\s+библиотеке|что\\s+я\\s+(?:сохранял|сохраняла|записывал|записывала)|что\\s+у\\s+меня\\s+сохранено|учитывая\\s+мои\\s+(?:записи|данные)|на\\s+основе\\s+моих\\s+(?:записей|данных)|my\\s+(?:saved\\s+)?(?:records|notes|data)|based\\s+on\\s+my\\s+(?:records|data))"
+            "(?iu)(мои\\s+(?:личные\\s+)?(?:сохранённые\\s+)?(?:записи|данные|заметки|анализы|результаты|показатели)|моих\\s+(?:сохранённых\\s+)?(?:записях|данных|заметках|анализах|результатах|показателях)|по\\s+моим\\s+данным|в\\s+моей\\s+библиотеке|что\\s+я\\s+(?:сохранял|сохраняла|записывал|записывала)|что\\s+у\\s+меня\\s+сохранено|учитывая\\s+мои\\s+(?:сохранённые\\s+)?(?:записи|данные|результаты|анализы)|на\\s+основе\\s+моих\\s+(?:сохранённых\\s+)?(?:записей|данных|результатов|анализов)|my\\s+(?:saved\\s+)?(?:records|notes|data|results|tests)|based\\s+on\\s+my\\s+(?:records|data|results|tests))"
         ).containsMatchIn(normalized)
     }
 
