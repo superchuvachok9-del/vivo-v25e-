@@ -160,6 +160,10 @@ object NutritionStore {
     }
 
     fun save(context: Context, snapshot: NutritionSnapshot): Result<Unit> = runCatching {
+        // Never replace an unreadable encrypted archive with a new snapshot.
+        loadResult(context).getOrElse {
+            throw IllegalStateException("Не удалось безопасно прочитать текущий дневник. Изменения отменены; существующие данные сохранены.", it)
+        }
         require(snapshot.entries.size <= 20000) { "В дневнике слишком много записей." }
         val profile = snapshot.profile
         val p = JSONObject()
@@ -210,6 +214,7 @@ fun NutritionScreen(modifier: Modifier = Modifier) {
     val targets = NutritionCalculator.targets(snapshot.profile)
 
     fun persist(updated: NutritionSnapshot) {
+        if (storageError.isNotBlank()) return
         NutritionStore.save(context, updated)
             .onSuccess { snapshot = updated; storageError = "" }
             .onFailure { storageError = it.message ?: "Не удалось сохранить дневник питания." }
@@ -397,15 +402,18 @@ private fun NutritionFoodDialog(meal: String, date: String, onDismiss: () -> Uni
         },
         confirmButton = {
             TextButton(onClick = {
-                val p = protein.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val c = carbs.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val f = fat.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val explicitCalories = calories.trim().toIntOrNull()
-                val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
+                val p = if (protein.isBlank()) 0.0 else protein.trim().replace(',', '.').toDoubleOrNull()
+                val c = if (carbs.isBlank()) 0.0 else carbs.trim().replace(',', '.').toDoubleOrNull()
+                val f = if (fat.isBlank()) 0.0 else fat.trim().replace(',', '.').toDoubleOrNull()
+                val explicitCalories = if (calories.isBlank()) null else calories.trim().toIntOrNull()
                 if (name.isBlank()) error = "Укажи название продукта или блюда."
-                else if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
-                else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
-                else onSave(NutritionEntry(date = date, meal = meal, name = name.trim(), portion = portion.trim(), calories = kcal, protein = p, carbs = c, fat = f))
+                else if (p == null || c == null || f == null || (calories.isNotBlank() && explicitCalories == null)) error = "Проверь числовые значения КБЖУ."
+                else {
+                    val kcal = explicitCalories ?: NutritionCalculator.caloriesFromMacros(p, c, f)
+                    if (listOf(p, c, f).any { !it.isFinite() || it < 0 } || kcal < 0) error = "КБЖУ должны быть неотрицательными числами."
+                    else if (explicitCalories == null && p == 0.0 && c == 0.0 && f == 0.0) error = "Укажи калории или хотя бы один макронутриент."
+                    else onSave(NutritionEntry(date = date, meal = meal, name = name.trim(), portion = portion.trim(), calories = kcal, protein = p, carbs = c, fat = f))
+                }
             }) { Text("Добавить", color = VitalColors.mint) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = VitalColors.textSecondary) } }
