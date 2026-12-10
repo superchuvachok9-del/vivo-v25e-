@@ -134,6 +134,20 @@ fun AiScreen(modifier: Modifier, question: String, onQuestionChange: (String) ->
     }
 
     fun actionPreview(action: VitalPendingAction): String = buildString {
+        if (action.planGoal.isNotBlank()) {
+            append("Цель: ").append(action.planGoal.take(240)).append("\n\n")
+        }
+        if (action.planSteps.isNotEmpty()) {
+            append("План VITAL (").append(action.planSteps.size).append(" шагов):\n")
+            action.planSteps.forEachIndexed { index, step ->
+                append(index + 1).append(". ")
+                    .append(if (step.kind == "read") "Проверка · " else "Действие · ")
+                    .append(step.title)
+                if (step.detail.isNotBlank()) append("\n   ").append(step.detail)
+                append("\n")
+            }
+            append("\n")
+        }
         append(action.summary).append("\n\n")
         val record = action.record
         if (action.name == "delete_record") {
