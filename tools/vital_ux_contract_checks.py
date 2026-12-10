@@ -30,6 +30,8 @@ checks = {
     "nutrition backup is exposed in Profile": "NutritionStore.exportJsonResult(context)" in health_data and "NutritionStore.importJsonResult(context, json)" in health_data,
     "generic library no longer offers nutrition as a record type": 'listOf("Лабораторный результат", "Препарат или добавка", "Измерение", "Самочувствие", "Питание", "Другое")' not in health_data,
     "navigation icon labels match destinations": 'listOf("Главная", "Питание", "AI", "Здоровье", "Профиль")' in components,
+    "profile has no decorative placeholder sections": "Твоё пространство" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt") and "ВНЕШНИЙ ВИД" not in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
+    "AI privacy copy includes nutrition isolation": "Дневник питания хранится отдельно" in source("app/src/main/kotlin/com/example/vital/HealthDataScreens.kt"),
 }
 
 failed = [name for name, ok in checks.items() if not ok]
